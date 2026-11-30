@@ -375,4 +375,30 @@ public class Controller {
         alert.setContentText(uzenet);
         alert.showAndWait();
     }
+
+    // Saját foglalások ablakának megnyitása
+    @FXML
+    private void sajatFoglalasokMegnyitasa() {
+
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource(
+                            "/com/example/myapplication/SajatFoglalasokView.fxml"
+                    )
+            );
+
+            Parent root = loader.load();
+
+            Stage stage = new Stage();
+            stage.setTitle("JegyGo - Saját foglalásaim");
+            stage.setScene(new Scene(root));
+            stage.initOwner(jaratokTable.getScene().getWindow());
+            stage.initModality(Modality.WINDOW_MODAL);
+            stage.showAndWait();
+
+        } catch (IOException e) {
+            e.printStackTrace();
+            hiba("Nem sikerült megnyitni a saját foglalások ablakot!");
+        }
+    }
 }

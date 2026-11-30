@@ -228,4 +228,25 @@ public class ApiService {
                 )
         );
     }
+    // A bejelentkezett felhasználó saját foglalásainak lekérése
+    public static JsonNode sajatFoglalasok()
+            throws IOException, InterruptedException {
+
+        return keres(
+                "GET",
+                "/foglalasok/sajat",
+                null
+        );
+    }
+
+    // Foglalás lemondása az azonosító alapján
+    public static void foglalasLemondasa(int foglalasId)
+            throws IOException, InterruptedException {
+
+        keres(
+                "DELETE",
+                "/foglalasok/" + foglalasId,
+                null
+        );
+    }
 }

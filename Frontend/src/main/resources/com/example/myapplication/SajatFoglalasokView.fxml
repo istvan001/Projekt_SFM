@@ -1,0 +1,63 @@
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx"
+      xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.example.myapplication.controller.SajatFoglalasokController"
+      spacing="15"
+      alignment="TOP_CENTER"
+      prefWidth="950"
+      prefHeight="550"
+      style="-fx-padding: 25; -fx-background-color: #f8fafc;">
+
+    <Label text="Saját foglalásaim"
+           style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #1e293b;"/>
+
+    <Label fx:id="uzenetLabel"
+           text="Itt megtekintheted és lemondhatod a foglalásaidat."
+           style="-fx-font-size: 13px; -fx-text-fill: #64748b;"/>
+
+    <TableView fx:id="foglalasokTable"
+               VBox.vgrow="ALWAYS"
+               prefHeight="400">
+
+        <columns>
+            <TableColumn fx:id="azonositoColumn"
+                         text="Azonosító"
+                         prefWidth="80"/>
+
+            <TableColumn fx:id="jaratColumn"
+                         text="Járat"
+                         prefWidth="100"/>
+
+            <TableColumn fx:id="datumColumn"
+                         text="Utazás dátuma"
+                         prefWidth="140"/>
+
+            <TableColumn fx:id="jegyTipusColumn"
+                         text="Jegytípus"
+                         prefWidth="130"/>
+
+            <TableColumn fx:id="utasokColumn"
+                         text="Utasok"
+                         prefWidth="80"/>
+
+            <TableColumn fx:id="osszegColumn"
+                         text="Végösszeg"
+                         prefWidth="120"/>
+
+            <TableColumn fx:id="allapotColumn"
+                         text="Állapot"
+                         prefWidth="100"/>
+
+            <TableColumn fx:id="lemondasColumn"
+                         text="Művelet"
+                         prefWidth="130"/>
+        </columns>
+    </TableView>
+
+    <Button text="Frissítés"
+            onAction="#foglalasokBetoltese"
+            style="-fx-background-color: #2563eb; -fx-text-fill: white; -fx-background-radius: 8; -fx-padding: 8 20;"/>
+
+</VBox>

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.SQLException;
+import java.util.List;
 
 /*
  * BookingController.java
@@ -79,7 +80,19 @@ public class BookingController {
             );
         }
     }
+    // Bejelentkezett felhasználó saját foglalásainak lekérése
+// GET /api/foglalasok/sajat
+    @GetMapping("/sajat")
+    public List<Booking> sajatFoglalasok(
+            @RequestHeader(value = "Authorization", required = false)
+            String token
+    ) throws SQLException {
 
+        int felhasznaloId =
+                authService.felhasznaloIdLekerdezese(token);
+
+        return bookingService.sajatFoglalasok(felhasznaloId);
+    }
     // Foglalás lemondása
     // DELETE /api/foglalasok/{id}
 
