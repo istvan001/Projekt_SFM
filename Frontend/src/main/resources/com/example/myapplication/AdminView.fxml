@@ -1,93 +1,266 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<!--
+    AdminView.fxml
+
+    Ez a fájl a JegyGo adminisztrátori felületének
+    megjelenítéséért és elrendezéséért felel.
+    Tartalmazza a járatok adatainak megadására szolgáló mezőket,
+    az állomások kiválasztására szolgáló legördülő listákat,
+    a hozzáadás, módosítás és törlés gombokat,
+    valamint a meglévő járatok táblázatát.
+    A felület működését az AdminController vezérli.
+-->
+
 <?import javafx.geometry.*?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<BorderPane style="-fx-background-color: #f1f5f9;" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.myapplication.controller.AdminController">
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.example.myapplication.controller.AdminController"
+            style="-fx-background-color: #f1f5f9;">
 
+    <!-- Az adminfelület fejléce -->
     <top>
         <VBox alignment="CENTER" spacing="8">
+
             <padding>
-                <Insets bottom="15" top="20" />
+                <Insets bottom="15" top="20"/>
             </padding>
 
-            <Label style="-fx-font-size: 28px;                           -fx-font-weight: bold;                           -fx-text-fill: #2563eb;" text="JegyGo - Adminisztráció" />
+            <Label text="JegyGo - Adminisztráció"
+                   style="-fx-font-size: 28px;
+                          -fx-font-weight: bold;
+                          -fx-text-fill: #2563eb;"/>
 
-            <Label style="-fx-font-size: 20" text="Járatok kezelése" />
+            <!-- Navigáció az adminisztrátori felületek között -->
+            <HBox alignment="CENTER" spacing="10">
+
+                <Button text="Járatok kezelése"
+                        prefWidth="180"
+                        prefHeight="35"
+                        style="-fx-background-color: #2563eb;
+                   -fx-text-fill: white;
+                   -fx-font-weight: bold;
+                   -fx-background-radius: 6;"/>
+
+                <Button fx:id="allomasokButton"
+                        text="Állomások kezelése"
+                        onAction="#allomasokKezelese"
+                        prefWidth="180"
+                        prefHeight="35"
+                        style="-fx-background-color: #e2e8f0;
+                   -fx-text-fill: #334155;
+                   -fx-font-weight: bold;
+                   -fx-background-radius: 6;"/>
+
+                <Button fx:id="megallokButton"
+                        text="Megállók kezelése"
+                        onAction="#megallokKezelese"
+                        prefWidth="180"
+                        prefHeight="35"
+                        style="-fx-background-color: #e2e8f0;
+                   -fx-text-fill: #334155;
+                   -fx-font-weight: bold;
+                   -fx-background-radius: 6;"/>
+
+            </HBox>
+
         </VBox>
     </top>
 
+    <!-- Az adminfelület központi része -->
     <center>
         <VBox spacing="15">
+
             <padding>
-                <Insets bottom="20" left="25" right="25" top="10" />
+                <Insets bottom="20" left="25"
+                        right="25" top="10"/>
             </padding>
 
-            <TitledPane collapsible="false" text="Új járat hozzáadása">
+            <!-- Járatok adatainak megadása és szerkesztése -->
+            <TitledPane collapsible="false"
+                        text="Járat adatainak szerkesztése">
 
-                <GridPane hgap="12" vgap="12">
+                <GridPane fx:id="szerkesztoPanel"
+                          hgap="12" vgap="12">
+
                     <padding>
-                        <Insets bottom="15" left="15" right="15" top="15" />
+                        <Insets bottom="15" left="15"
+                                right="15" top="15"/>
                     </padding>
 
+                    <!-- Az oszlopok szélességének beállítása -->
+                    <columnConstraints>
+                        <ColumnConstraints minWidth="100"/>
+                        <ColumnConstraints hgrow="ALWAYS"/>
+                        <ColumnConstraints minWidth="100"/>
+                        <ColumnConstraints hgrow="ALWAYS"/>
+                    </columnConstraints>
 
-                    <Label text="Indulási hely:" GridPane.columnIndex="0" GridPane.rowIndex="1" />
+                    <!-- Indulási állomás kiválasztása -->
+                    <Label text="Indulási hely:"
+                           GridPane.columnIndex="0"
+                           GridPane.rowIndex="0"/>
 
-                    <TextField fx:id="indulasField" GridPane.columnIndex="1" GridPane.rowIndex="1" />
+                    <ComboBox fx:id="indulasCombo"
+                              promptText="Válassz állomást!"
+                              editable="false"
+                              maxWidth="Infinity"
+                              GridPane.columnIndex="1"
+                              GridPane.rowIndex="0"/>
 
-                    <Label text="Célállomás:" GridPane.columnIndex="2" GridPane.rowIndex="1" />
+                    <!-- Célállomás kiválasztása -->
+                    <Label text="Célállomás:"
+                           GridPane.columnIndex="2"
+                           GridPane.rowIndex="0"/>
 
-                    <TextField fx:id="erkezesField" GridPane.columnIndex="3" GridPane.rowIndex="1" />
+                    <ComboBox fx:id="erkezesCombo"
+                              promptText="Válassz állomást!"
+                              editable="false"
+                              maxWidth="Infinity"
+                              GridPane.columnIndex="3"
+                              GridPane.rowIndex="0"/>
 
-                    <Label text="Indulási idő:" GridPane.columnIndex="0" GridPane.rowIndex="2" />
+                    <!-- Indulási idő -->
+                    <Label text="Indulási idő:"
+                           GridPane.columnIndex="0"
+                           GridPane.rowIndex="1"/>
 
-                    <TextField fx:id="indulasIdoField" promptText="08:00" GridPane.columnIndex="1" GridPane.rowIndex="2" />
+                    <TextField fx:id="indulasIdoField"
+                               promptText="08:00"
+                               GridPane.columnIndex="1"
+                               GridPane.rowIndex="1"/>
 
-                    <Label text="Érkezési idő:" GridPane.columnIndex="2" GridPane.rowIndex="2" />
+                    <!-- Érkezési idő -->
+                    <Label text="Érkezési idő:"
+                           GridPane.columnIndex="2"
+                           GridPane.rowIndex="1"/>
 
-                    <TextField fx:id="erkezesIdoField" promptText="10:30" GridPane.columnIndex="3" GridPane.rowIndex="2" />
+                    <TextField fx:id="erkezesIdoField"
+                               promptText="10:30"
+                               GridPane.columnIndex="3"
+                               GridPane.rowIndex="1"/>
 
-                    <Label text="Jegyár (Ft):" GridPane.columnIndex="0" GridPane.rowIndex="3" />
+                    <!-- Jegyár -->
+                    <Label text="Jegyár (Ft):"
+                           GridPane.columnIndex="0"
+                           GridPane.rowIndex="2"/>
 
-                    <TextField fx:id="arField" GridPane.columnIndex="1" GridPane.rowIndex="3" />
+                    <TextField fx:id="arField"
+                               promptText="Pl. 4500"
+                               GridPane.columnIndex="1"
+                               GridPane.rowIndex="2"/>
 
-                    <Button onAction="#jaratHozzaadasa" style="-fx-background-color: #2563eb;                                    -fx-text-fill: white;" text="Járat hozzáadása" GridPane.columnIndex="1" GridPane.rowIndex="4" />
-               <columnConstraints>
-                  <ColumnConstraints />
-                  <ColumnConstraints />
-                  <ColumnConstraints />
-                  <ColumnConstraints />
-               </columnConstraints>
-               <rowConstraints>
-                  <RowConstraints />
-                  <RowConstraints />
-                  <RowConstraints />
-                  <RowConstraints />
-                  <RowConstraints />
-               </rowConstraints>
+                    <!-- Járatkezelési gombok -->
+                    <HBox alignment="CENTER"
+                          spacing="15"
+                          GridPane.columnIndex="0"
+                          GridPane.columnSpan="4"
+                          GridPane.rowIndex="3">
+
+                        <padding>
+                            <Insets top="10" bottom="5"/>
+                        </padding>
+
+                        <Button text="Járat hozzáadása"
+                                onAction="#jaratHozzaadasa"
+                                prefWidth="160"
+                                prefHeight="35"
+                                style="-fx-background-color: #2563eb;
+                                       -fx-text-fill: white;
+                                       -fx-font-weight: bold;
+                                       -fx-background-radius: 6;
+                                       -fx-cursor: hand;"/>
+
+                        <Button text="Járat módosítása"
+                                onAction="#jaratModositasa"
+                                prefWidth="160"
+                                prefHeight="35"
+                                style="-fx-background-color: #d97706;
+                                       -fx-text-fill: white;
+                                       -fx-font-weight: bold;
+                                       -fx-background-radius: 6;
+                                       -fx-cursor: hand;"/>
+
+                        <Button text="Járat törlése"
+                                onAction="#jaratTorlese"
+                                prefWidth="160"
+                                prefHeight="35"
+                                style="-fx-background-color: #dc2626;
+                                       -fx-text-fill: white;
+                                       -fx-font-weight: bold;
+                                       -fx-background-radius: 6;
+                                       -fx-cursor: hand;"/>
+
+                    </HBox>
+
                 </GridPane>
+
             </TitledPane>
 
-            <Label style="-fx-font-size: 19px;                           -fx-font-weight: bold;" text="Meglévő járatok" />
+            <!-- A meglévő járatok táblázatának fejléce -->
+            <Label text="Meglévő járatok"
+                   style="-fx-font-size: 19px;
+                          -fx-font-weight: bold;"/>
 
-            <TableView fx:id="jaratokTable" tableMenuButtonVisible="true" VBox.vgrow="ALWAYS">
+            <Label text="Módosításhoz vagy törléshez válassz ki egy járatot a táblázatból!"
+                   wrapText="true"
+                   style="-fx-font-size: 12px;
+                          -fx-text-fill: #64748b;"/>
+
+            <!-- A meglévő járatok megjelenítése -->
+            <TableView fx:id="jaratokTable"
+                       tableMenuButtonVisible="true"
+                       VBox.vgrow="ALWAYS">
 
                 <columns>
-                    <TableColumn fx:id="idColumn" prefWidth="79.59999161958694" text="ID" />
-                    <TableColumn fx:id="indulasColumn" prefWidth="155.6000213623047" text="Indulás" />
-                    <TableColumn fx:id="erkezesColumn" prefWidth="140" text="Érkezés" />
-                    <TableColumn fx:id="indulasIdoColumn" prefWidth="120" text="Indulási idő" />
-                    <TableColumn fx:id="erkezesIdoColumn" prefWidth="120" text="Érkezési idő" />
-                    <TableColumn fx:id="arColumn" prefWidth="100" text="Ár (Ft)" />
+
+                    <TableColumn fx:id="idColumn"
+                                 prefWidth="60"
+                                 text="ID"/>
+
+                    <TableColumn fx:id="indulasColumn"
+                                 prefWidth="155"
+                                 text="Indulás"/>
+
+                    <TableColumn fx:id="erkezesColumn"
+                                 prefWidth="155"
+                                 text="Érkezés"/>
+
+                    <TableColumn fx:id="indulasIdoColumn"
+                                 prefWidth="120"
+                                 text="Indulási idő"/>
+
+                    <TableColumn fx:id="erkezesIdoColumn"
+                                 prefWidth="120"
+                                 text="Érkezési idő"/>
+
+                    <TableColumn fx:id="arColumn"
+                                 prefWidth="100"
+                                 text="Ár (Ft)"/>
+
                 </columns>
+
             </TableView>
 
+            <!-- A járatok és állomások listájának frissítése -->
             <HBox alignment="CENTER_RIGHT" spacing="10">
-                <Button onAction="#jaratokBetoltese" text="Lista frissítése" />
 
-                <Button onAction="#jaratTorlese" style="-fx-background-color: #dc2626;                                -fx-text-fill: white;" text="Kiválasztott járat törlése" />
+                <Button fx:id="frissitesButton"
+                        text="Lista frissítése"
+                        onAction="#jaratokBetoltese"
+                        prefWidth="140"
+                        prefHeight="32"
+                        style="-fx-background-color: #475569;
+                               -fx-text-fill: white;
+                               -fx-background-radius: 6;
+                               -fx-cursor: hand;"/>
+
             </HBox>
+
         </VBox>
     </center>
+
 </BorderPane>

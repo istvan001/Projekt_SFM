@@ -1,3 +1,9 @@
+/*
+ * BookingController.java
+ *
+ * A jegyfoglalások API-műveleteinek kezelése.
+ */
+
 package com.example.backend.controller;
 
 import com.example.backend.model.Booking;
@@ -11,28 +17,17 @@ import org.springframework.web.server.ResponseStatusException;
 import java.sql.SQLException;
 import java.util.List;
 
-/*
- * BookingController.java
- *
- * Ez az osztály a jegyfoglalások API-műveleteit kezeli.
- * Fogadja az új foglalásokat, ellenőrzi a felhasználót,
- * és lehetővé teszi a foglalások lemondását.
- */
-
 @RestController
 @RequestMapping("/api/foglalasok")
 public class BookingController {
 
-    // A foglalások kezeléséért felelős szolgáltatás
     private final BookingService bookingService;
-
-    // A bejelentkezés és a token ellenőrzése
     private final AuthService authService;
 
-    // A szükséges szolgáltatások átadása
     public BookingController(
             BookingService bookingService,
-            AuthService authService) {
+            AuthService authService
+    ) {
 
         this.bookingService = bookingService;
         this.authService = authService;
@@ -40,52 +35,72 @@ public class BookingController {
 
     // Az új foglalás során érkező adatok
     public record BookingRequest(
+
             int jaratId,
+
+            int indulasId,
+            int erkezesId,
+
+            int indulasSorrend,
+            int erkezesSorrend,
+
             String utazasDatuma,
             String jegyTipus,
             int utasokSzama
+
     ) {}
 
     // Új foglalás létrehozása
-    // POST /api/foglalasok
-
     @PostMapping
     public Booking foglalasLetrehozasa(
-            @RequestHeader(value = "Authorization", required = false)
-            String token,
+            @RequestHeader(
+                    value = "Authorization",
+                    required = false
+            ) String token,
+
             @RequestBody BookingRequest request
+
     ) throws SQLException {
 
-        // A bejelentkezett felhasználó azonosítása a token alapján
         int felhasznaloId =
                 authService.felhasznaloIdLekerdezese(token);
 
         try {
 
-            // A foglalás adatainak átadása a BookingService részére
             return bookingService.foglalasLetrehozasa(
+
                     felhasznaloId,
                     request.jaratId(),
+
+                    request.indulasId(),
+                    request.erkezesId(),
+
+                    request.indulasSorrend(),
+                    request.erkezesSorrend(),
+
                     request.utazasDatuma(),
                     request.jegyTipus(),
                     request.utasokSzama()
+
             );
 
         } catch (IllegalArgumentException e) {
 
-            // Hibás foglalási adatok esetén 400-as HTTP-válasz
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     e.getMessage()
             );
         }
     }
-    // Bejelentkezett felhasználó saját foglalásainak lekérése
-// GET /api/foglalasok/sajat
+
+    // Saját foglalások lekérése
     @GetMapping("/sajat")
     public List<Booking> sajatFoglalasok(
-            @RequestHeader(value = "Authorization", required = false)
-            String token
+            @RequestHeader(
+                    value = "Authorization",
+                    required = false
+            ) String token
+
     ) throws SQLException {
 
         int felhasznaloId =
@@ -93,21 +108,22 @@ public class BookingController {
 
         return bookingService.sajatFoglalasok(felhasznaloId);
     }
-    // Foglalás lemondása
-    // DELETE /api/foglalasok/{id}
 
+    // Foglalás lemondása
     @DeleteMapping("/{id}")
     public void lemondas(
-            @RequestHeader(value = "Authorization", required = false)
-            String token,
+            @RequestHeader(
+                    value = "Authorization",
+                    required = false
+            ) String token,
+
             @PathVariable int id
+
     ) throws SQLException {
 
-        // A bejelentkezett felhasználó azonosítása
         int felhasznaloId =
                 authService.felhasznaloIdLekerdezese(token);
 
-        // Csak a saját, aktív foglalását mondhatja le
         boolean sikeres = bookingService.lemondas(
                 id,
                 felhasznaloId

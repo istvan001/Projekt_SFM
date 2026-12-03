@@ -1,331 +1,1344 @@
+/*
+ * Controller.java
+ *
+ * A JegyGo felhasználói járatkereső felületének kezelése.
+ *
+ * Feladatai:
+ * - Intelligens állomáskeresés.
+ * - Ékezetfüggetlen szűrés.
+ * - Elérhető célállomások betöltése.
+ * - Járatok keresése.
+ * - Lenyitható menetrendi táblázat.
+ * - Köztes megállók megjelenítése.
+ * - Szakaszárak és menetidők megjelenítése.
+ * - Jegyfoglalás.
+ * - Saját foglalások megnyitása.
+ */
+
 package com.example.myapplication.controller;
 
-import com.example.myapplication.Jarat;
+import com.example.myapplication.model.Allomas;
+import com.example.myapplication.model.JaratTalalat;
+import com.example.myapplication.model.Megallo;
 import com.example.myapplication.service.ApiService;
 
 import javafx.application.Platform;
-import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
-import javafx.scene.control.*;
-
-import java.text.Collator;
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 import java.io.IOException;
-
-/*
- * Controller.java
- *
- * Ez az osztály a JegyGo JavaFX alkalmazás
- * felhasználói járatkereső felületének működéséért felel.
- * A backendtől lekéri a rendelkezésre álló járatokat,
- * feltölti az indulási és érkezési állomások listáját,
- * és lehetővé teszi a járatok keresését.
- * A keresési találatokat táblázatban jeleníti meg,
- * valamint kezeli a dátumválasztást és a hibaüzeneteket.
- */
+import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
 
 public class Controller {
 
-    // Az indulási és érkezési állomás kiválasztására szolgáló listák
-    @FXML private ComboBox<String> indulasCombo;
-    @FXML private ComboBox<String> erkezesCombo;
+    // Állomáskereső mezők
+    @FXML private TextField indulasField;
+    @FXML private TextField erkezesField;
 
-    // Az utazás dátumának kiválasztására szolgáló mező
+    // Állomáskeresési találatok
+    @FXML private ListView<Allomas> indulasLista;
+    @FXML private ListView<Allomas> erkezesLista;
+
+    // Utazási dátum és keresés
     @FXML private DatePicker datumPicker;
+    @FXML private Button keresesButton;
 
-    // A keresési találatok megjelenítésére szolgáló táblázat és oszlopai
-    @FXML private TableView<Jarat> jaratokTable;
-    @FXML private TableColumn<Jarat, String> indulasColumn;
-    @FXML private TableColumn<Jarat, String> erkezesColumn;
-    @FXML private TableColumn<Jarat, String> indulasIdoColumn;
-    @FXML private TableColumn<Jarat, String> erkezesIdoColumn;
-    @FXML private TableColumn<Jarat, Integer> arColumn;
-    // A foglalási gombokat tartalmazó oszlop
-    @FXML private TableColumn<Jarat, Void> foglalasColumn;
+    // Lenyitható járattáblázat
+    @FXML private TreeTableView<JaratSor> jaratokTable;
 
-    // A backendtől lekért összes járat tárolása
-    private List<Jarat> osszesJarat = new ArrayList<>();
+    @FXML private TreeTableColumn<JaratSor, String> reszletekColumn;
+    @FXML private TreeTableColumn<JaratSor, String> indulasColumn;
+    @FXML private TreeTableColumn<JaratSor, String> erkezesColumn;
+    @FXML private TreeTableColumn<JaratSor, String> indulasIdoColumn;
+    @FXML private TreeTableColumn<JaratSor, String> erkezesIdoColumn;
+    @FXML private TreeTableColumn<JaratSor, String> menetidoColumn;
+    @FXML private TreeTableColumn<JaratSor, String> arColumn;
 
-    // A felület megnyitásakor automatikusan lefutó metódus
+    @FXML private TreeTableColumn<JaratSor, JaratSor> foglalasColumn;
+
+    // Backendből érkező állomások
+    private List<Allomas> indulasiAllomasok =
+            new ArrayList<>();
+
+    private List<Allomas> celallomasok =
+            new ArrayList<>();
+
+    // Ténylegesen kiválasztott állomások
+    private Allomas kivalasztottIndulas;
+    private Allomas kivalasztottErkezes;
+
+    // Backendkérés állapota
+    private boolean foglalt = false;
+
+    // Programból történő mezőmódosítás jelzése
+    private boolean belsoModositas = false;
+
+    // A táblázat rejtett gyökéreleme
+    private final TreeItem<JaratSor> root =
+            new TreeItem<>();
+
+    /*
+     * Egy táblázatsor adatai.
+     *
+     * A fő sor egy járatot tartalmaz.
+     * A lenyitott sor egy állomást vagy
+     * tájékoztató üzenetet tartalmaz.
+     */
+    public record JaratSor(
+
+            JaratTalalat jarat,
+
+            String allomasNev,
+            String erkezesIdo,
+            String indulasIdo
+
+    ) {
+
+        public boolean foSor() {
+
+            return jarat != null;
+        }
+    }
+
+    // A felület inicializálása
     @FXML
     public void initialize() {
 
-        // Az oszlopok kitöltik a táblázat rendelkezésre álló szélességét
-        jaratokTable.setColumnResizePolicy(
-                TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS
-        );
-
-        // Alapértelmezett dátumként a mai napot állítjuk be
         datumPicker.setValue(LocalDate.now());
+        datumPicker.setEditable(false);
 
-        // A múltbeli dátumok kiválasztásának tiltása
-        datumPicker.setDayCellFactory(picker -> new DateCell() {
-            @Override
-            public void updateItem(LocalDate date, boolean empty) {
-                super.updateItem(date, empty);
-                setDisable(empty || date.isBefore(LocalDate.now()));
-            }
-        });
+        // Múltbeli dátumok tiltása
+        datumPicker.setDayCellFactory(picker ->
+                new DateCell() {
 
-        // A táblázat oszlopainak összekapcsolása a járatok adataival
-        indulasColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        data.getValue().getIndulas()
-                )
-        );
+                    @Override
+                    public void updateItem(
+                            LocalDate date,
+                            boolean empty
+                    ) {
 
-        erkezesColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        data.getValue().getErkezes()
-                )
-        );
+                        super.updateItem(date, empty);
 
-        indulasIdoColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        data.getValue().getIndulasIdo()
-                )
-        );
-
-        erkezesIdoColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(
-                        data.getValue().getErkezesIdo()
-                )
-        );
-
-        arColumn.setCellValueFactory(data ->
-                new SimpleObjectProperty<>(
-                        data.getValue().getAr()
-                )
-        );
-        // Foglalás gomb létrehozása minden járat sorában
-        foglalasColumn.setCellFactory(column -> new TableCell<>() {
-
-            private final Button foglalasButton = new Button("Foglalás");
-
-            {
-                foglalasButton.setMaxWidth(Double.MAX_VALUE);
-
-                foglalasButton.setOnAction(event -> {
-
-                    // Az aktuális sorban szereplő járat lekérése
-                    Jarat kivalasztottJarat =
-                            getTableView().getItems().get(getIndex());
-
-                    // Megnyitjuk a foglalási folyamatot
-                    foglalasMegnyitasa(kivalasztottJarat);
-                });
-            }
-
-            @Override
-            protected void updateItem(Void item, boolean empty) {
-                super.updateItem(item, empty);
-
-                // Üres sornál ne jelenjen meg gomb
-                setGraphic(empty ? null : foglalasButton);
-            }
-        });
-
-        // Ha az indulási állomás megváltozik,
-        // frissítjük az elérhető célállomásokat
-        indulasCombo.valueProperty().addListener(
-                (obs, regi, uj) -> {
-
-                    // Töröljük a korábban kiválasztott célállomást
-                    erkezesCombo.setValue(null);
-
-                    // Betöltjük az új indulási helyhez tartozó célállomásokat
-                    celallomasokBetoltese(uj);
-
-                    // Töröljük a korábbi keresési találatokat
-                    jaratokTable.getItems().clear();
+                        setDisable(
+                                empty
+                                        || date == null
+                                        || date.isBefore(LocalDate.now())
+                        );
+                    }
                 }
         );
 
-        // A listákat addig letiltjuk, amíg a járatok be nem töltődnek
-        erkezesCombo.setDisable(true);
-        indulasCombo.setDisable(true);
+        // Állomáskeresők beállítása
+        allomasKeresokBeallitasa();
 
-        // A járatok lekérése a backendtől
-        jaratokBetoltese();
+        // Táblázat beállítása
+        tablazatBeallitasa();
+
+        // Dátumváltozás kezelése
+        datumPicker.valueProperty().addListener(
+
+                (obs, regi, uj) -> {
+
+                    talalatokTorlese();
+
+                    keresesGombFrissitese();
+                }
+        );
+
+        // Állomások betöltése
+        indulasiAllomasokBetoltese();
     }
 
-    // Az összes járat betöltése a backendből
-    private void jaratokBetoltese() {
+    // ==========================================
+    // ÁLLOMÁSKERESÉS
+    // ==========================================
 
-        // A HTTP-kérést külön szálon futtatjuk,
-        // hogy a JavaFX felület közben ne akadjon meg
+    private void allomasKeresokBeallitasa() {
+
+        listaMegjelenites(indulasLista);
+        listaMegjelenites(erkezesLista);
+
+        listaElrejtese(indulasLista);
+        listaElrejtese(erkezesLista);
+
+        // Indulási állomás keresése
+        indulasField.textProperty().addListener(
+
+                (obs, regi, uj) -> {
+
+                    if (belsoModositas) {
+                        return;
+                    }
+
+                    kivalasztottIndulas = null;
+
+                    celallomasokTorlese();
+
+                    talalatokTorlese();
+
+                    allomasokSzurese(
+                            indulasiAllomasok,
+                            indulasLista,
+                            uj
+                    );
+
+                    keresesGombFrissitese();
+                }
+        );
+
+        // Célállomás keresése
+        erkezesField.textProperty().addListener(
+
+                (obs, regi, uj) -> {
+
+                    if (belsoModositas) {
+                        return;
+                    }
+
+                    kivalasztottErkezes = null;
+
+                    talalatokTorlese();
+
+                    allomasokSzurese(
+                            celallomasok,
+                            erkezesLista,
+                            uj
+                    );
+
+                    keresesGombFrissitese();
+                }
+        );
+
+        // Kattintás az indulási mezőre
+        indulasField.setOnMouseClicked(event -> {
+
+            listaElrejtese(erkezesLista);
+
+            allomasokSzurese(
+                    indulasiAllomasok,
+                    indulasLista,
+
+                    kivalasztottIndulas == null
+                            ? indulasField.getText()
+                            : ""
+            );
+        });
+
+        // Kattintás a célállomás mezőre
+        erkezesField.setOnMouseClicked(event -> {
+
+            listaElrejtese(indulasLista);
+
+            allomasokSzurese(
+                    celallomasok,
+                    erkezesLista,
+
+                    kivalasztottErkezes == null
+                            ? erkezesField.getText()
+                            : ""
+            );
+        });
+
+        // Indulási állomás kiválasztása egérrel
+        indulasLista.setOnMouseClicked(event -> {
+
+            if (event.getClickCount() == 1) {
+
+                Allomas allomas = indulasLista
+                        .getSelectionModel()
+                        .getSelectedItem();
+
+                if (allomas != null) {
+
+                    indulasKivalasztasa(allomas);
+                }
+            }
+        });
+
+        // Célállomás kiválasztása egérrel
+        erkezesLista.setOnMouseClicked(event -> {
+
+            if (event.getClickCount() == 1) {
+
+                Allomas allomas = erkezesLista
+                        .getSelectionModel()
+                        .getSelectedItem();
+
+                if (allomas != null) {
+
+                    erkezesKivalasztasa(allomas);
+                }
+            }
+        });
+
+        // Billentyűzetes kiválasztás
+        billentyuzetBeallitasa(
+                indulasField,
+                indulasLista,
+                true
+        );
+
+        billentyuzetBeallitasa(
+                erkezesField,
+                erkezesLista,
+                false
+        );
+    }
+
+    // Állomások megjelenítése a találati listában
+    private void listaMegjelenites(
+            ListView<Allomas> lista
+    ) {
+
+        lista.setFixedCellSize(32);
+
+        lista.setCellFactory(view ->
+                new ListCell<Allomas>() {
+
+                    @Override
+                    protected void updateItem(
+                            Allomas allomas,
+                            boolean empty
+                    ) {
+
+                        super.updateItem(allomas, empty);
+
+                        if (empty || allomas == null) {
+
+                            setText(null);
+
+                        } else {
+
+                            String nev = allomas.getNev();
+
+                            String telepules =
+                                    allomas.getTelepules();
+
+                            if (telepules != null
+                                    && !nev.equalsIgnoreCase(
+                                    telepules
+                            )) {
+
+                                setText(
+                                        nev + " (" + telepules + ")"
+                                );
+
+                            } else {
+
+                                setText(nev);
+                            }
+                        }
+                    }
+                }
+        );
+    }
+
+    // Billentyűzetes navigáció
+    private void billentyuzetBeallitasa(
+
+            TextField field,
+            ListView<Allomas> lista,
+            boolean indulas
+
+    ) {
+
+        field.setOnKeyPressed(event -> {
+
+            if (event.getCode() == KeyCode.DOWN) {
+
+                if (!lista.isVisible()) {
+
+                    allomasokSzurese(
+                            indulas
+                                    ? indulasiAllomasok
+                                    : celallomasok,
+                            lista,
+                            ""
+                    );
+                }
+
+                if (!lista.getItems().isEmpty()) {
+
+                    lista.requestFocus();
+
+                    lista.getSelectionModel()
+                            .selectFirst();
+                }
+
+                event.consume();
+
+            } else if (event.getCode() == KeyCode.ENTER) {
+
+                if (lista.isVisible()
+                        && !lista.getItems().isEmpty()) {
+
+                    Allomas allomas =
+                            lista.getSelectionModel()
+                                    .getSelectedItem();
+
+                    if (allomas == null) {
+
+                        allomas = lista.getItems().getFirst();
+                    }
+
+                    if (indulas) {
+
+                        indulasKivalasztasa(allomas);
+
+                    } else {
+
+                        erkezesKivalasztasa(allomas);
+                    }
+                }
+
+                event.consume();
+
+            } else if (event.getCode() == KeyCode.ESCAPE) {
+
+                listaElrejtese(lista);
+
+                event.consume();
+            }
+        });
+
+        lista.setOnKeyPressed(event -> {
+
+            if (event.getCode() == KeyCode.ENTER) {
+
+                Allomas allomas =
+                        lista.getSelectionModel()
+                                .getSelectedItem();
+
+                if (allomas != null) {
+
+                    if (indulas) {
+
+                        indulasKivalasztasa(allomas);
+
+                    } else {
+
+                        erkezesKivalasztasa(allomas);
+                    }
+                }
+
+                event.consume();
+
+            } else if (event.getCode() == KeyCode.ESCAPE) {
+
+                listaElrejtese(lista);
+
+                field.requestFocus();
+
+                event.consume();
+            }
+        });
+    }
+
+    // Ékezetek eltávolítása a kereséshez
+    private String normalizalas(String szoveg) {
+
+        if (szoveg == null) {
+
+            return "";
+        }
+
+        return Normalizer.normalize(
+                        szoveg,
+                        Normalizer.Form.NFD
+                )
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase(Locale.ROOT)
+                .trim();
+    }
+
+    // A találatok fontossági sorrendjének meghatározása
+    private int talalatPontszam(
+            Allomas allomas,
+            String keresett
+    ) {
+
+        String nev =
+                normalizalas(allomas.getNev());
+
+        String telepules =
+                normalizalas(allomas.getTelepules());
+
+        if (nev.equals(keresett)) {
+
+            return 0;
+        }
+
+        if (nev.startsWith(keresett)) {
+
+            return 1;
+        }
+
+        if (telepules.startsWith(keresett)) {
+
+            return 2;
+        }
+
+        return 3;
+    }
+
+    // Állomások szűrése név és település alapján
+    private void allomasokSzurese(
+
+            List<Allomas> allomasok,
+            ListView<Allomas> lista,
+            String szoveg
+
+    ) {
+
+        String keresett =
+                normalizalas(szoveg);
+
+        List<Allomas> talalatok = allomasok.stream()
+
+                .filter(allomas ->
+
+                        normalizalas(allomas.getNev())
+                                .contains(keresett)
+
+                                || normalizalas(allomas.getTelepules())
+                                .contains(keresett)
+                )
+
+                .sorted(
+                        Comparator.comparingInt(
+                                allomas -> talalatPontszam(
+                                        allomas,
+                                        keresett
+                                )
+                        )
+                )
+
+                .toList();
+
+        lista.setItems(
+                FXCollections.observableArrayList(talalatok)
+        );
+
+        lista.getSelectionModel().clearSelection();
+
+        if (talalatok.isEmpty()) {
+
+            listaElrejtese(lista);
+
+            return;
+        }
+
+        // Maximum 8 látható találat.
+        // A többi görgetéssel érhető el.
+        lista.setPrefHeight(
+                Math.min(talalatok.size(), 8) * 32 + 4
+        );
+
+        lista.setVisible(true);
+        lista.setManaged(true);
+    }
+
+    // Találati lista elrejtése
+    private void listaElrejtese(
+            ListView<Allomas> lista
+    ) {
+
+        lista.setVisible(false);
+        lista.setManaged(false);
+
+        lista.getSelectionModel().clearSelection();
+    }
+
+    // Indulási állomás kiválasztása
+    private void indulasKivalasztasa(Allomas allomas) {
+
+        if (foglalt) {
+            return;
+        }
+
+        kivalasztottIndulas = allomas;
+
+        belsoModositas = true;
+
+        indulasField.setText(allomas.getNev());
+
+        belsoModositas = false;
+
+        listaElrejtese(indulasLista);
+
+        talalatokTorlese();
+
+        celallomasokBetoltese(allomas);
+    }
+
+    // Célállomás kiválasztása
+    private void erkezesKivalasztasa(Allomas allomas) {
+
+        if (foglalt) {
+            return;
+        }
+
+        kivalasztottErkezes = allomas;
+
+        belsoModositas = true;
+
+        erkezesField.setText(allomas.getNev());
+
+        belsoModositas = false;
+
+        listaElrejtese(erkezesLista);
+
+        talalatokTorlese();
+
+        keresesGombFrissitese();
+
+        keresesButton.requestFocus();
+    }
+
+    // Célállomások törlése indulás módosításakor
+    private void celallomasokTorlese() {
+
+        kivalasztottErkezes = null;
+
+        celallomasok = new ArrayList<>();
+
+        belsoModositas = true;
+
+        erkezesField.clear();
+
+        belsoModositas = false;
+
+        erkezesLista.getItems().clear();
+
+        listaElrejtese(erkezesLista);
+
+        erkezesField.setDisable(true);
+    }
+
+    // ==========================================
+    // ÁLLOMÁSOK BETÖLTÉSE
+    // ==========================================
+
+    private void indulasiAllomasokBetoltese() {
+
+        foglaltAllapot(true);
+
         Thread szal = new Thread(() -> {
+
             try {
 
-                // Lekérjük a járatokat az ApiService segítségével
-                List<Jarat> jaratok = ApiService.osszesJarat();
+                List<Allomas> allomasok =
+                        ApiService.indulasiAllomasok();
 
-                // A felület frissítését a JavaFX szálán végezzük
                 Platform.runLater(() -> {
 
-                    // Eltároljuk a backendtől kapott járatokat
-                    osszesJarat = jaratok;
+                    indulasiAllomasok = allomasok;
 
-                    // Feltöltjük az indulási állomások listáját
-                    allomasokBetoltese();
-
-                    // Engedélyezzük az indulási állomás kiválasztását
-                    indulasCombo.setDisable(false);
+                    foglaltAllapot(false);
                 });
 
             } catch (Exception e) {
 
-                // Kapcsolódási hiba esetén tájékoztatjuk a felhasználót
                 e.printStackTrace();
 
-                Platform.runLater(() ->
-                        hiba("Nem sikerült kapcsolódni a backendhez!")
-                );
+                Platform.runLater(() -> {
+
+                    foglaltAllapot(false);
+
+                    hiba(
+                            "Nem sikerült betölteni "
+                                    + "az indulási állomásokat!"
+                    );
+                });
             }
         });
 
-        // A háttérszál ne akadályozza az alkalmazás bezárását
         szal.setDaemon(true);
         szal.start();
     }
 
-    // Az indulási állomások listájának feltöltése
-    private void allomasokBetoltese() {
+    // Elérhető célállomások lekérése
+    private void celallomasokBetoltese(Allomas indulas) {
 
-        List<String> allomasok = new ArrayList<>();
+        celallomasokTorlese();
 
-        // Összegyűjtjük az összes különböző indulási települést
-        for (Jarat jarat : osszesJarat) {
+        foglaltAllapot(true);
 
-            // Egy település csak egyszer szerepeljen a listában
-            if (!allomasok.contains(jarat.getIndulas())) {
-                allomasok.add(jarat.getIndulas());
+        Thread szal = new Thread(() -> {
+
+            try {
+
+                List<Allomas> allomasok =
+                        ApiService.celallomasok(
+                                indulas.getId()
+                        );
+
+                Platform.runLater(() -> {
+
+                    celallomasok = allomasok;
+
+                    foglaltAllapot(false);
+
+                    erkezesField.requestFocus();
+
+                    allomasokSzurese(
+                            celallomasok,
+                            erkezesLista,
+                            ""
+                    );
+                });
+
+            } catch (Exception e) {
+
+                e.printStackTrace();
+
+                Platform.runLater(() -> {
+
+                    foglaltAllapot(false);
+
+                    hiba(
+                            "Nem sikerült betölteni "
+                                    + "a célállomásokat!"
+                    );
+                });
             }
-        }
+        });
 
-        // Magyar ábécé szerinti rendezés
-        Collator rendezes =
-                Collator.getInstance(Locale.forLanguageTag("hu-HU"));
+        szal.setDaemon(true);
+        szal.start();
+    }
 
-        allomasok.sort(rendezes);
+    // ==========================================
+    // TÁBLÁZAT BEÁLLÍTÁSA
+    // ==========================================
 
-        // A rendezett állomások megjelenítése a legördülő listában
-        indulasCombo.setItems(
-                FXCollections.observableArrayList(allomasok)
+    private void tablazatBeallitasa() {
+
+        root.setExpanded(true);
+
+        jaratokTable.setRoot(root);
+
+        // A technikai gyökérelem elrejtése
+        jaratokTable.setShowRoot(false);
+
+        jaratokTable.setColumnResizePolicy(
+                TreeTableView.CONSTRAINED_RESIZE_POLICY
+        );
+
+        // A lenyitható háromszög az első oszlopba kerül
+        jaratokTable.setTreeColumn(reszletekColumn);
+
+        reszletekColumn.setCellValueFactory(data ->
+                new SimpleStringProperty("")
+        );
+
+        // Indulási állomás
+        indulasColumn.setCellValueFactory(data -> {
+
+            JaratSor sor = data.getValue().getValue();
+
+            return new SimpleStringProperty(
+
+                    sor.foSor()
+                            ? sor.jarat().indulas()
+                            : sor.allomasNev()
+            );
+        });
+
+        // Érkezési állomás
+        erkezesColumn.setCellValueFactory(data -> {
+
+            JaratSor sor = data.getValue().getValue();
+
+            return new SimpleStringProperty(
+
+                    sor.foSor()
+                            ? sor.jarat().erkezes()
+                            : ""
+            );
+        });
+
+        // Indulási idő
+        indulasIdoColumn.setCellValueFactory(data -> {
+
+            JaratSor sor = data.getValue().getValue();
+
+            return new SimpleStringProperty(
+
+                    sor.foSor()
+                            ? sor.jarat().indulasIdo()
+                            : sor.indulasIdo()
+            );
+        });
+
+        // Érkezési idő
+        erkezesIdoColumn.setCellValueFactory(data -> {
+
+            JaratSor sor = data.getValue().getValue();
+
+            return new SimpleStringProperty(
+
+                    sor.foSor()
+                            ? sor.jarat().erkezesIdo()
+                            : sor.erkezesIdo()
+            );
+        });
+
+        // Menetidő
+        menetidoColumn.setCellValueFactory(data -> {
+
+            JaratSor sor = data.getValue().getValue();
+
+            return new SimpleStringProperty(
+
+                    sor.foSor()
+
+                            ? menetidoSzamitasa(
+                            sor.jarat().indulasIdo(),
+                            sor.jarat().erkezesIdo()
+                    )
+
+                            : ""
+            );
+        });
+
+        // Szakaszár
+        arColumn.setCellValueFactory(data -> {
+
+            JaratSor sor = data.getValue().getValue();
+
+            return new SimpleStringProperty(
+
+                    sor.foSor()
+                            ? sor.jarat().szakaszAr() + " Ft"
+                            : ""
+            );
+        });
+
+        // Fő sorok és köztes állomások eltérő színezése
+        jaratokTable.setRowFactory(table ->
+                new TreeTableRow<JaratSor>() {
+
+                    @Override
+                    protected void updateItem(
+                            JaratSor sor,
+                            boolean empty
+                    ) {
+
+                        super.updateItem(sor, empty);
+
+                        if (empty || sor == null) {
+
+                            setStyle("");
+
+                        } else if (!sor.foSor()) {
+
+                            setStyle(
+                                    "-fx-background-color: #eff6ff;"
+                                            + "-fx-font-size: 12px;"
+                            );
+
+                        } else {
+
+                            setStyle(
+                                    "-fx-font-weight: bold;"
+                            );
+                        }
+                    }
+                }
+        );
+
+        foglalasOszlopBeallitasa();
+
+        jaratokTable.setPlaceholder(
+                new Label("Válaszd ki az utazás adatait!")
         );
     }
 
-    // Az adott indulási helyről elérhető célállomások betöltése
-    private void celallomasokBetoltese(String indulas) {
+    // ==========================================
+    // JÁRATKERESÉS
+    // ==========================================
 
-        // A korábbi célállomások törlése
-        erkezesCombo.getItems().clear();
-
-        // Ha nincs indulási állomás, letiltjuk a célállomás kiválasztását
-        if (indulas == null) {
-            erkezesCombo.setDisable(true);
-            return;
-        }
-
-        List<String> celallomasok = new ArrayList<>();
-
-        // Csak a kiválasztott indulási helyről elérhető célállomásokat gyűjtjük össze
-        for (Jarat jarat : osszesJarat) {
-
-            if (jarat.getIndulas().equals(indulas)
-                    && !celallomasok.contains(jarat.getErkezes())) {
-
-                celallomasok.add(jarat.getErkezes());
-            }
-        }
-
-        // A célállomások rendezése magyar ábécé szerint
-        Collator rendezes =
-                Collator.getInstance(Locale.forLanguageTag("hu-HU"));
-
-        celallomasok.sort(rendezes);
-
-        // A célállomások megjelenítése a legördülő listában
-        erkezesCombo.setItems(
-                FXCollections.observableArrayList(celallomasok)
-        );
-
-        // Ha nincs elérhető célállomás, letiltjuk a listát
-        erkezesCombo.setDisable(celallomasok.isEmpty());
-    }
-
-    // Járatok keresése a kiválasztott indulási és érkezési hely alapján
     @FXML
     private void jaratokKeresese() {
 
-        // A kiválasztott állomások lekérése
-        String indulas = indulasCombo.getValue();
-        String erkezes = erkezesCombo.getValue();
-
-        // Ellenőrizzük, hogy mindkét állomás ki van-e választva
-        if (indulas == null || erkezes == null) {
-            hiba("Válaszd ki az indulási és célállomást!");
+        if (foglalt) {
             return;
         }
 
-        // Az indulási és érkezési állomás nem lehet azonos
-        if (indulas.equals(erkezes)) {
-            hiba("Az indulási és célállomás nem lehet azonos!");
+        if (kivalasztottIndulas == null
+                || kivalasztottErkezes == null) {
+
+            hiba(
+                    "Válaszd ki az indulási "
+                            + "és célállomást!"
+            );
+
             return;
         }
 
-        // Lista létrehozása a keresési találatok számára
-        List<Jarat> talalatok = new ArrayList<>();
+        LocalDate datum = datumPicker.getValue();
 
-        // Kiválasztjuk a megfelelő indulási és érkezési helyű járatokat
-        for (Jarat jarat : osszesJarat) {
+        if (datum == null
+                || datum.isBefore(LocalDate.now())) {
 
-            if (jarat.getIndulas().equals(indulas)
-                    && jarat.getErkezes().equals(erkezes)) {
+            hiba("Válassz érvényes utazási dátumot!");
 
-                talalatok.add(jarat);
+            return;
+        }
+
+        int indulasId =
+                kivalasztottIndulas.getId();
+
+        int erkezesId =
+                kivalasztottErkezes.getId();
+
+        listaElrejtese(indulasLista);
+        listaElrejtese(erkezesLista);
+
+        root.getChildren().clear();
+
+        jaratokTable.setPlaceholder(
+                new Label("Járatok keresése...")
+        );
+
+        foglaltAllapot(true);
+
+        Thread szal = new Thread(() -> {
+
+            try {
+
+                List<JaratTalalat> talalatok =
+                        ApiService.jaratKeresese(
+                                indulasId,
+                                erkezesId
+                        );
+
+                Platform.runLater(() -> {
+
+                    for (JaratTalalat jarat : talalatok) {
+
+                        root.getChildren().add(
+                                jaratSorLetrehozasa(jarat)
+                        );
+                    }
+
+                    jaratokTable.setPlaceholder(
+                            new Label("Nincs megfelelő járat.")
+                    );
+
+                    foglaltAllapot(false);
+                });
+
+            } catch (Exception e) {
+
+                e.printStackTrace();
+
+                Platform.runLater(() -> {
+
+                    foglaltAllapot(false);
+
+                    jaratokTable.setPlaceholder(
+                            new Label("Sikertelen keresés.")
+                    );
+
+                    hiba(
+                            "Nem sikerült lekérni a járatokat!"
+                    );
+                });
             }
-        }
+        });
 
-        // A találatok rendezése indulási idő szerint
-        talalatok.sort(
-                (a, b) -> a.getIndulasIdo()
-                        .compareTo(b.getIndulasIdo())
-        );
-
-        // A megfelelő járatok megjelenítése a táblázatban
-        jaratokTable.setItems(
-                FXCollections.observableArrayList(talalatok)
-        );
-
-        // Ha nincs megfelelő járat, tájékoztató üzenetet jelenítünk meg
-        if (talalatok.isEmpty()) {
-
-            Alert alert = new Alert(Alert.AlertType.INFORMATION);
-            alert.setTitle("Nincs találat");
-            alert.setHeaderText(null);
-            alert.setContentText("Nincs megfelelő járat.");
-            alert.showAndWait();
-        }
+        szal.setDaemon(true);
+        szal.start();
     }
-    // A kiválasztott járat foglalási folyamatának elindítása
-    private void foglalasMegnyitasa(Jarat jarat) {
+
+    // ==========================================
+    // LENYITHATÓ JÁRATOK
+    // ==========================================
+
+    private TreeItem<JaratSor> jaratSorLetrehozasa(
+            JaratTalalat jarat
+    ) {
+
+        TreeItem<JaratSor> foSor =
+                new TreeItem<>(
+
+                        new JaratSor(
+                                jarat,
+                                "",
+                                "",
+                                ""
+                        )
+                );
+
+        // Ideiglenes gyermekelem.
+        // Ettől jelenik meg a lenyitható háromszög.
+        foSor.getChildren().add(
+
+                new TreeItem<>(
+
+                        new JaratSor(
+                                null,
+                                "Megállók betöltése...",
+                                "",
+                                ""
+                        )
+                )
+        );
+
+        // Jelzi, hogy megtörtént-e a megállók lekérése
+        boolean[] betoltve = {false};
+
+        boolean[] betoltesFolyamatban = {false};
+
+        // A járat lenyitásának figyelése
+        foSor.expandedProperty().addListener(
+
+                (obs, regi, uj) -> {
+
+                    if (uj
+                            && !betoltve[0]
+                            && !betoltesFolyamatban[0]) {
+
+                        betoltesFolyamatban[0] = true;
+
+                        megallokBetoltese(
+
+                                foSor,
+                                jarat,
+                                betoltve,
+                                betoltesFolyamatban
+                        );
+                    }
+                }
+        );
+
+        foSor.setExpanded(false);
+
+        return foSor;
+    }
+
+    // Köztes megállók lekérése a backendből
+    private void megallokBetoltese(
+
+            TreeItem<JaratSor> foSor,
+            JaratTalalat jarat,
+            boolean[] betoltve,
+            boolean[] betoltesFolyamatban
+
+    ) {
+
+        foSor.getChildren().setAll(
+
+                List.of(
+
+                        new TreeItem<>(
+
+                                new JaratSor(
+                                        null,
+                                        "Megállók betöltése...",
+                                        "",
+                                        ""
+                                )
+                        )
+                )
+        );
+
+        Thread szal = new Thread(() -> {
+
+            try {
+
+                List<Megallo> megallok =
+                        ApiService.jaratMegalloi(
+                                jarat.jaratId()
+                        );
+
+                // Csak a kiválasztott szakasz
+                // köztes állomásai jelenjenek meg.
+                List<Megallo> szakaszMegallok =
+                        megallok.stream()
+
+                                .filter(megallo ->
+
+                                        megallo.getSorrend()
+                                                > jarat.indulasSorrend()
+
+                                                && megallo.getSorrend()
+                                                < jarat.erkezesSorrend()
+                                )
+
+                                .sorted(
+                                        Comparator.comparingInt(
+                                                Megallo::getSorrend
+                                        )
+                                )
+
+                                .toList();
+
+                Platform.runLater(() -> {
+
+                    List<TreeItem<JaratSor>> sorok =
+                            new ArrayList<>();
+
+                    // Kiválasztott indulási állomás
+                    sorok.add(
+
+                            new TreeItem<>(
+
+                                    new JaratSor(
+                                            null,
+                                            jarat.indulas(),
+                                            "—",
+                                            jarat.indulasIdo()
+                                    )
+                            )
+                    );
+
+                    // Köztes megállók
+                    for (Megallo megallo : szakaszMegallok) {
+
+                        sorok.add(
+
+                                new TreeItem<>(
+
+                                        new JaratSor(
+
+                                                null,
+
+                                                megallo.getAllomasNev(),
+
+                                                megallo.getErkezesIdo(),
+
+                                                megallo.getIndulasIdo()
+                                        )
+                                )
+                        );
+                    }
+
+                    // Kiválasztott célállomás
+                    sorok.add(
+
+                            new TreeItem<>(
+
+                                    new JaratSor(
+                                            null,
+                                            jarat.erkezes(),
+                                            jarat.erkezesIdo(),
+                                            "—"
+                                    )
+                            )
+                    );
+
+                    // Ha közvetlenül egymást követő
+                    // állomásokról van szó
+                    if (szakaszMegallok.isEmpty()) {
+
+                        sorok.add(
+
+                                new TreeItem<>(
+
+                                        new JaratSor(
+                                                null,
+                                                "Nincs köztes megálló.",
+                                                "",
+                                                ""
+                                        )
+                                )
+                        );
+                    }
+
+                    foSor.getChildren().setAll(sorok);
+
+                    betoltve[0] = true;
+
+                    betoltesFolyamatban[0] = false;
+                });
+
+            } catch (Exception e) {
+
+                e.printStackTrace();
+
+                Platform.runLater(() -> {
+
+                    foSor.getChildren().setAll(
+
+                            List.of(
+
+                                    new TreeItem<>(
+
+                                            new JaratSor(
+                                                    null,
+                                                    "Sikertelen betöltés.",
+                                                    "",
+                                                    ""
+                                            )
+                                    )
+                            )
+                    );
+
+                    betoltesFolyamatban[0] = false;
+                });
+            }
+        });
+
+        szal.setDaemon(true);
+        szal.start();
+    }
+
+    // ==========================================
+    // MENETIDŐ SZÁMÍTÁSA
+    // ==========================================
+
+    private String menetidoSzamitasa(
+
+            String indulasIdo,
+            String erkezesIdo
+
+    ) {
 
         try {
-            // A foglalási felület betöltése
+
+            LocalTime indulas =
+                    LocalTime.parse(indulasIdo);
+
+            LocalTime erkezes =
+                    LocalTime.parse(erkezesIdo);
+
+            long percek = Duration.between(
+                    indulas,
+                    erkezes
+            ).toMinutes();
+
+            // Éjfél után érkező járatok kezelése
+            if (percek < 0) {
+
+                percek += 24 * 60;
+            }
+
+            long ora = percek / 60;
+
+            long perc = percek % 60;
+
+            if (ora == 0) {
+
+                return perc + " perc";
+            }
+
+            return ora + " óra " + perc + " perc";
+
+        } catch (Exception e) {
+
+            return "—";
+        }
+    }
+
+    // ==========================================
+    // FOGLALÁS GOMB
+    // ==========================================
+
+    private void foglalasOszlopBeallitasa() {
+
+        foglalasColumn.setCellValueFactory(data ->
+
+                new SimpleObjectProperty<>(
+                        data.getValue().getValue()
+                )
+        );
+
+        foglalasColumn.setCellFactory(oszlop ->
+
+                new TreeTableCell<JaratSor, JaratSor>() {
+
+                    private final Button foglalasButton =
+                            new Button("Foglalás");
+
+                    {
+
+                        foglalasButton.setMaxWidth(
+                                Double.MAX_VALUE
+                        );
+
+                        foglalasButton.setStyle(
+
+                                "-fx-background-color: #2563eb;"
+                                        + "-fx-text-fill: white;"
+                                        + "-fx-font-weight: bold;"
+                                        + "-fx-background-radius: 6;"
+                        );
+
+                        foglalasButton.setOnAction(event -> {
+
+                            JaratSor sor = getItem();
+
+                            if (sor != null && sor.foSor()) {
+
+                                foglalasMegnyitasa(
+                                        sor.jarat()
+                                );
+                            }
+                        });
+                    }
+
+                    @Override
+                    protected void updateItem(
+                            JaratSor sor,
+                            boolean empty
+                    ) {
+
+                        super.updateItem(sor, empty);
+
+                        setText(null);
+
+                        // Foglalás gomb csak a fő sorokban
+                        if (empty
+                                || sor == null
+                                || !sor.foSor()) {
+
+                            setGraphic(null);
+
+                        } else {
+
+                            setGraphic(foglalasButton);
+                        }
+                    }
+                }
+        );
+    }
+
+    // Foglalási ablak megnyitása
+    private void foglalasMegnyitasa(JaratTalalat jarat) {
+
+        LocalDate datum = datumPicker.getValue();
+
+        if (datum == null
+                || datum.isBefore(LocalDate.now())) {
+
+            hiba("Válassz érvényes utazási dátumot!");
+
+            return;
+        }
+
+        try {
+
             FXMLLoader loader = new FXMLLoader(
+
                     getClass().getResource(
                             "/com/example/myapplication/BookingView.fxml"
                     )
@@ -333,26 +1346,27 @@ public class Controller {
 
             Parent root = loader.load();
 
-            // A foglalási Controller elérése
-            BookingController controller = loader.getController();
+            BookingController bookingController =
+                    loader.getController();
 
-            // A kiválasztott járat és dátum átadása
-            controller.adatokBeallitasa(
+            bookingController.adatokBeallitasa(
                     jarat,
-                    datumPicker.getValue()
+                    datum
             );
 
-            // Új ablak létrehozása
             Stage stage = new Stage();
 
-            stage.setTitle("JegyGo - Jegyfoglalás");
+            stage.setTitle("JegyGo – Jegyfoglalás");
 
             stage.setScene(new Scene(root));
 
-            // A keresőablathoz kapcsolódó ablak legyen
-            stage.initOwner(jaratokTable.getScene().getWindow());
+            stage.initOwner(
+                    jaratokTable.getScene().getWindow()
+            );
 
-            stage.initModality(Modality.WINDOW_MODAL);
+            stage.initModality(
+                    Modality.WINDOW_MODAL
+            );
 
             stage.setResizable(false);
 
@@ -362,43 +1376,135 @@ public class Controller {
 
             e.printStackTrace();
 
-            hiba("Nem sikerült megnyitni a jegyfoglalási ablakot!");
+            hiba(
+                    "Nem sikerült megnyitni "
+                            + "a foglalási ablakot!"
+            );
         }
     }
 
-    // Hibaüzenet megjelenítése felugró ablakban
-    private void hiba(String uzenet) {
+    // ==========================================
+    // SAJÁT FOGLALÁSOK
+    // ==========================================
 
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("Hiba");
-        alert.setHeaderText(null);
-        alert.setContentText(uzenet);
-        alert.showAndWait();
-    }
-
-    // Saját foglalások ablakának megnyitása
     @FXML
     private void sajatFoglalasokMegnyitasa() {
 
         try {
+
             FXMLLoader loader = new FXMLLoader(
+
                     getClass().getResource(
-                            "/com/example/myapplication/SajatFoglalasokView.fxml"
+                            "/com/example/myapplication/"
+                                    + "SajatFoglalasokView.fxml"
                     )
             );
 
             Parent root = loader.load();
 
             Stage stage = new Stage();
-            stage.setTitle("JegyGo - Saját foglalásaim");
+
+            stage.setTitle(
+                    "JegyGo – Saját foglalásaim"
+            );
+
             stage.setScene(new Scene(root));
-            stage.initOwner(jaratokTable.getScene().getWindow());
-            stage.initModality(Modality.WINDOW_MODAL);
+
+            stage.initOwner(
+                    jaratokTable.getScene().getWindow()
+            );
+
+            stage.initModality(
+                    Modality.WINDOW_MODAL
+            );
+
             stage.showAndWait();
 
         } catch (IOException e) {
+
             e.printStackTrace();
-            hiba("Nem sikerült megnyitni a saját foglalások ablakot!");
+
+            hiba(
+                    "Nem sikerült megnyitni "
+                            + "a saját foglalásokat!"
+            );
         }
+    }
+
+    // ==========================================
+    // FELÜLET ÁLLAPOTÁNAK KEZELÉSE
+    // ==========================================
+
+    private void talalatokTorlese() {
+
+        root.getChildren().clear();
+
+        jaratokTable.setPlaceholder(
+
+                new Label(
+                        "Válaszd ki az utazás adatait!"
+                )
+        );
+    }
+
+    // Vezérlők tiltása backendkérés közben
+    private void foglaltAllapot(boolean ertek) {
+
+        foglalt = ertek;
+
+        indulasField.setDisable(ertek);
+
+        erkezesField.setDisable(
+
+                ertek
+
+                        || kivalasztottIndulas == null
+
+                        || celallomasok.isEmpty()
+        );
+
+        indulasLista.setDisable(ertek);
+
+        erkezesLista.setDisable(ertek);
+
+        datumPicker.setDisable(ertek);
+
+        jaratokTable.setDisable(ertek);
+
+        keresesGombFrissitese();
+    }
+
+    // Keresés gomb állapotának frissítése
+    private void keresesGombFrissitese() {
+
+        keresesButton.setDisable(
+
+                foglalt
+
+                        || kivalasztottIndulas == null
+
+                        || kivalasztottErkezes == null
+
+                        || datumPicker.getValue() == null
+
+                        || datumPicker.getValue()
+                        .isBefore(LocalDate.now())
+        );
+    }
+
+    // Hibaüzenet megjelenítése
+    private void hiba(String uzenet) {
+
+        Alert alert = new Alert(
+                Alert.AlertType.ERROR
+        );
+
+        alert.setTitle("Hiba");
+
+        alert.setHeaderText(null);
+
+        alert.setContentText(uzenet);
+
+        alert.showAndWait();
     }
 }

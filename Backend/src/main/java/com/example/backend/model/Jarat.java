@@ -1,30 +1,51 @@
-package com.example.backend.model;
 
 /*
  * Jarat.java
  *
- * Ez az osztály egy járat adatainak tárolásáért felel.
- * Tartalmazza a járat azonosítóját, indulási és érkezési
- * helyét, időpontjait, valamint a jegyárat.
- * A backend ezt a modellt használja a járatok kezeléséhez
- * és adatainak továbbításához a frontend felé.
+ * Ez az osztály egy vasúti járat adatainak
+ * tárolásáért és továbbításáért felel.
+ *
+ * Tartalmazza a járat azonosítóját,
+ * az indulási és érkezési állomás azonosítóját,
+ * az állomások nevét, az időpontokat
+ * és a jegyárat.
  */
+
+package com.example.backend.model;
 
 public class Jarat {
 
-    // A járat adatai
-    private int id;
-    private String indulas;
-    private String erkezes;
-    private String indulasIdo;
-    private String erkezesIdo;
-    private int ar;
+    // A járat egyedi azonosítója
+    private final int id;
 
-    // Konstruktor: létrehoz egy járatot a megadott adatokkal
-    public Jarat(int id, String indulas, String erkezes,
-                 String indulasIdo, String erkezesIdo, int ar) {
+    // Az állomások adatbázisbeli azonosítói
+    private final int indulasId;
+    private final int erkezesId;
+
+    // Az állomások nevei
+    private final String indulas;
+    private final String erkezes;
+
+    // Indulási és érkezési időpont
+    private final String indulasIdo;
+    private final String erkezesIdo;
+
+    // A jegy ára forintban
+    private final int ar;
+
+    // Konstruktor
+    public Jarat(int id,
+                 int indulasId,
+                 int erkezesId,
+                 String indulas,
+                 String erkezes,
+                 String indulasIdo,
+                 String erkezesIdo,
+                 int ar) {
 
         this.id = id;
+        this.indulasId = indulasId;
+        this.erkezesId = erkezesId;
         this.indulas = indulas;
         this.erkezes = erkezes;
         this.indulasIdo = indulasIdo;
@@ -32,32 +53,36 @@ public class Jarat {
         this.ar = ar;
     }
 
-    // Visszaadja a járat egyedi azonosítóját
+    // Getter metódusok
+
     public int getId() {
         return id;
     }
 
-    // Visszaadja az indulási települést
+    public int getIndulasId() {
+        return indulasId;
+    }
+
+    public int getErkezesId() {
+        return erkezesId;
+    }
+
     public String getIndulas() {
         return indulas;
     }
 
-    // Visszaadja az érkezési települést
     public String getErkezes() {
         return erkezes;
     }
 
-    // Visszaadja az indulás időpontját
     public String getIndulasIdo() {
         return indulasIdo;
     }
 
-    // Visszaadja az érkezés időpontját
     public String getErkezesIdo() {
         return erkezesIdo;
     }
 
-    // Visszaadja a jegy árát
     public int getAr() {
         return ar;
     }

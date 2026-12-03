@@ -1,7 +1,8 @@
 
 package com.example.myapplication.service;
 
-import com.example.myapplication.Jarat;
+import com.example.myapplication.model.Jarat;
+import com.example.myapplication.model.JaratTalalat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -15,6 +16,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.example.myapplication.model.Allomas;
+import java.util.HashMap;
+import java.text.Collator;
+import java.util.Locale;
+import com.example.myapplication.model.Megallo;
 
 /*
  * ApiService.java
@@ -157,21 +163,20 @@ public class ApiService {
     }
 
     // Az összes járat lekérése a backendből
+    // Az összes járat lekérése a backendből
     public static List<Jarat> osszesJarat()
             throws IOException, InterruptedException {
 
-        // GET-kérés küldése a járatok lekéréséhez
         JsonNode valasz = keres("GET", "/jaratok", null);
 
-        // Lista létrehozása a lekért járatok tárolására
         List<Jarat> jaratok = new ArrayList<>();
 
-        // A JSON-válaszban található járatok feldolgozása
         for (JsonNode adat : valasz) {
 
-            // Minden JSON-objektumból létrehozunk egy Jarat objektumot
             jaratok.add(new Jarat(
                     adat.path("id").asInt(),
+                    adat.path("indulasId").asInt(),
+                    adat.path("erkezesId").asInt(),
                     adat.path("indulas").asText(),
                     adat.path("erkezes").asText(),
                     adat.path("indulasIdo").asText(),
@@ -180,26 +185,32 @@ public class ApiService {
             ));
         }
 
-        // Visszaadjuk a járatokat tartalmazó listát
         return jaratok;
     }
 
+
     // Új járat hozzáadása a backend segítségével
     public static void jaratHozzaadasa(
-            String indulas, String erkezes,
-            String indulasIdo, String erkezesIdo, int ar)
+            int indulasId,
+            int erkezesId,
+            String indulasIdo,
+            String erkezesIdo,
+            int ar)
             throws IOException, InterruptedException {
 
-        // Az új járat adatainak elküldése POST-kéréssel
+        // A járat adatainak elküldése POST-kéréssel
         keres("POST", "/jaratok",
                 Map.of(
-                        "indulas", indulas,
-                        "erkezes", erkezes,
+                        "indulasId", indulasId,
+                        "erkezesId", erkezesId,
                         "indulasIdo", indulasIdo,
                         "erkezesIdo", erkezesIdo,
                         "ar", ar
                 ));
     }
+
+
+
 
     // Járat törlése az azonosítója alapján
     public static void jaratTorlese(int id)
@@ -209,22 +220,41 @@ public class ApiService {
         keres("DELETE", "/jaratok/" + id, null);
     }
     // Új jegyfoglalás elküldése a Backendnek
+    // Új foglalás létrehozása a kiválasztott szakaszra
     public static JsonNode foglalasLetrehozasa(
+
             int jaratId,
+
+            int indulasId,
+            int erkezesId,
+
+            int indulasSorrend,
+            int erkezesSorrend,
+
             String utazasDatuma,
             String jegyTipus,
             int utasokSzama
+
     ) throws IOException, InterruptedException {
 
-        // A foglalási adatok elküldése POST-kéréssel
         return keres(
                 "POST",
                 "/foglalasok",
+
                 Map.of(
+
                         "jaratId", jaratId,
+
+                        "indulasId", indulasId,
+                        "erkezesId", erkezesId,
+
+                        "indulasSorrend", indulasSorrend,
+                        "erkezesSorrend", erkezesSorrend,
+
                         "utazasDatuma", utazasDatuma,
                         "jegyTipus", jegyTipus,
                         "utasokSzama", utasokSzama
+
                 )
         );
     }
@@ -249,4 +279,297 @@ public class ApiService {
                 null
         );
     }
+
+
+
+    // Meglévő járat módosítása a backend segítségével
+    public static void jaratModositasa(
+            int id,
+            int indulasId,
+            int erkezesId,
+            String indulasIdo,
+            String erkezesIdo,
+            int ar)
+            throws IOException, InterruptedException {
+
+        // A módosított adatok elküldése PUT-kéréssel
+        keres("PUT", "/jaratok/" + id,
+                Map.of(
+                        "indulasId", indulasId,
+                        "erkezesId", erkezesId,
+                        "indulasIdo", indulasIdo,
+                        "erkezesIdo", erkezesIdo,
+                        "ar", ar
+                ));
+    }
+
+
+    // Az összes állomás lekérése a backendből
+    public static List<Allomas> osszesAllomas()
+            throws IOException, InterruptedException {
+
+        JsonNode valasz = keres("GET", "/allomasok", null);
+
+        List<Allomas> allomasok = new ArrayList<>();
+
+        // A JSON-válasz feldolgozása
+        for (JsonNode adat : valasz) {
+
+            allomasok.add(new Allomas(
+                    adat.path("id").asInt(),
+                    adat.path("nev").asText(),
+                    adat.path("telepules").asText(),
+                    adat.path("varmegye").asText(null)
+            ));
+        }
+
+        // Állomások rendezése magyar ábécé szerint
+        Collator collator = Collator.getInstance(
+                Locale.forLanguageTag("hu-HU")
+        );
+
+        allomasok.sort((a, b) ->
+                collator.compare(a.getNev(), b.getNev()));
+
+        return allomasok;
+    }
+
+
+
+    // Új állomás hozzáadása
+    public static void allomasHozzaadasa(
+            String nev, String telepules, String varmegye)
+            throws IOException, InterruptedException {
+
+        keres("POST", "/allomasok",
+                allomasAdatok(nev, telepules, varmegye));
+    }
+
+    // Meglévő állomás módosítása
+    public static void allomasModositasa(
+            int id, String nev,
+            String telepules, String varmegye)
+            throws IOException, InterruptedException {
+
+        keres("PUT", "/allomasok/" + id,
+                allomasAdatok(nev, telepules, varmegye));
+    }
+
+    // Állomás törlése
+    public static void allomasTorlese(int id)
+            throws IOException, InterruptedException {
+
+        keres("DELETE", "/allomasok/" + id, null);
+    }
+
+    // Az állomásadatok összeállítása a HTTP-kérésekhez
+    private static Map<String, Object> allomasAdatok(
+            String nev, String telepules, String varmegye) {
+
+        Map<String, Object> adatok = new HashMap<>();
+
+        adatok.put("nev", nev);
+        adatok.put("telepules", telepules);
+        adatok.put("varmegye", varmegye);
+
+        return adatok;
+    }
+
+    // ==========================================
+// KÖZTES MEGÁLLÓK KEZELÉSE
+// ==========================================
+
+    // Egy adott járat köztes megállóinak lekérése
+    public static List<Megallo> jaratMegalloi(int jaratId)
+            throws IOException, InterruptedException {
+
+        // GET-kérés küldése a backendnek
+        JsonNode valasz = keres(
+                "GET",
+                "/jaratok/" + jaratId + "/megallok",
+                null
+        );
+
+        List<Megallo> megallok = new ArrayList<>();
+
+        // A JSON-válasz feldolgozása
+        for (JsonNode adat : valasz) {
+
+            megallok.add(new Megallo(
+                    adat.path("id").asInt(),
+                    adat.path("jaratId").asInt(),
+                    adat.path("allomasId").asInt(),
+                    adat.path("allomasNev").asText(),
+                    adat.path("sorrend").asInt(),
+                    adat.path("erkezesIdo").asText(),
+                    adat.path("indulasIdo").asText()
+            ));
+        }
+
+        return megallok;
+    }
+
+    // Új köztes megálló hozzáadása
+    public static void megalloHozzaadasa(
+            int jaratId,
+            int allomasId,
+            int sorrend,
+            String erkezesIdo,
+            String indulasIdo)
+            throws IOException, InterruptedException {
+
+        // A megálló adatainak elküldése POST-kéréssel
+        keres(
+                "POST",
+                "/jaratok/" + jaratId + "/megallok",
+                Map.of(
+                        "allomasId", allomasId,
+                        "sorrend", sorrend,
+                        "erkezesIdo", erkezesIdo,
+                        "indulasIdo", indulasIdo
+                )
+        );
+    }
+
+    // Meglévő köztes megálló módosítása
+    public static void megalloModositasa(
+            int jaratId,
+            int megalloId,
+            int allomasId,
+            int sorrend,
+            String erkezesIdo,
+            String indulasIdo)
+            throws IOException, InterruptedException {
+
+        // A módosított adatok elküldése PUT-kéréssel
+        keres(
+                "PUT",
+                "/jaratok/" + jaratId
+                        + "/megallok/" + megalloId,
+                Map.of(
+                        "allomasId", allomasId,
+                        "sorrend", sorrend,
+                        "erkezesIdo", erkezesIdo,
+                        "indulasIdo", indulasIdo
+                )
+        );
+    }
+
+    // Köztes megálló törlése
+    public static void megalloTorlese(
+            int jaratId,
+            int megalloId)
+            throws IOException, InterruptedException {
+
+        // DELETE-kérés küldése a backendnek
+        keres(
+                "DELETE",
+                "/jaratok/" + jaratId
+                        + "/megallok/" + megalloId,
+                null
+        );
+    }
+
+    // ==========================================
+// FELHASZNÁLÓI JÁRATKERESÉS
+// ==========================================
+
+    // Az elérhető indulási állomások lekérése
+    public static List<Allomas> indulasiAllomasok()
+            throws IOException, InterruptedException {
+
+        JsonNode valasz = keres(
+                "GET",
+                "/jaratok/indulasi-allomasok",
+                null
+        );
+
+        return allomasListaFeldolgozasa(valasz);
+    }
+
+
+    // A kiválasztott állomásról elérhető célállomások
+    public static List<Allomas> celallomasok(int indulasId)
+            throws IOException, InterruptedException {
+
+        JsonNode valasz = keres(
+                "GET",
+                "/jaratok/celallomasok?indulasId=" + indulasId,
+                null
+        );
+
+        return allomasListaFeldolgozasa(valasz);
+    }
+
+
+    // A backendből érkező állomáslista feldolgozása
+    private static List<Allomas> allomasListaFeldolgozasa(
+            JsonNode valasz) {
+
+        List<Allomas> allomasok = new ArrayList<>();
+
+        for (JsonNode adat : valasz) {
+
+            allomasok.add(new Allomas(
+                    adat.path("id").asInt(),
+                    adat.path("nev").asText(),
+                    adat.path("telepules").asText(),
+                    adat.path("varmegye").asText(null)
+            ));
+        }
+
+        // Magyar ábécé szerinti rendezés
+        Collator collator = Collator.getInstance(
+                Locale.forLanguageTag("hu-HU")
+        );
+
+        allomasok.sort((a, b) ->
+                collator.compare(a.getNev(), b.getNev()));
+
+        return allomasok;
+    }
+
+
+    // Járatok keresése köztes megállók alapján
+    public static List<JaratTalalat> jaratKeresese(
+            int indulasId,
+            int erkezesId)
+            throws IOException, InterruptedException {
+
+        JsonNode valasz = keres(
+                "GET",
+                "/jaratok/kereses?indulasId=" + indulasId
+                        + "&erkezesId=" + erkezesId,
+                null
+        );
+
+        List<JaratTalalat> talalatok = new ArrayList<>();
+
+        for (JsonNode adat : valasz) {
+
+            talalatok.add(new JaratTalalat(
+
+                    adat.path("jaratId").asInt(),
+
+                    adat.path("indulasId").asInt(),
+                    adat.path("erkezesId").asInt(),
+
+                    adat.path("indulas").asText(),
+                    adat.path("erkezes").asText(),
+
+                    adat.path("indulasIdo").asText(),
+                    adat.path("erkezesIdo").asText(),
+
+                    adat.path("indulasSorrend").asInt(),
+                    adat.path("erkezesSorrend").asInt(),
+
+                    adat.path("teljesAr").asInt(),
+                    adat.path("szakaszAr").asInt()
+            ));
+        }
+
+        return talalatok;
+    }
+
+
 }

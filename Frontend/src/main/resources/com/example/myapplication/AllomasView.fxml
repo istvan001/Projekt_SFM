@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<!--
+    AllomasView.fxml
+
+    Ez a fájl az adminisztrátori állomáskezelő
+    felület megjelenítéséért és elrendezéséért felel.
+    A működését az AllomasController vezérli.
+-->
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.example.myapplication.controller.AllomasController"
+            style="-fx-background-color: #f1f5f9;">
+
+    <!-- Fejléc és navigáció -->
+    <top>
+        <VBox alignment="CENTER" spacing="10">
+
+            <padding>
+                <Insets top="20" bottom="15"/>
+            </padding>
+
+            <Label text="JegyGo - Adminisztráció"
+                   style="-fx-font-size: 28px;
+                          -fx-font-weight: bold;
+                          -fx-text-fill: #2563eb;"/>
+
+            <HBox alignment="CENTER" spacing="10">
+
+                <Button fx:id="jaratokButton"
+                        text="Járatok kezelése"
+                        onAction="#jaratokKezelese"
+                        prefWidth="180"
+                        prefHeight="35"
+                        style="-fx-background-color: #e2e8f0;
+                   -fx-text-fill: #334155;
+                   -fx-font-weight: bold;
+                   -fx-background-radius: 6;"/>
+
+                <Button text="Állomások kezelése"
+                        prefWidth="180"
+                        prefHeight="35"
+                        style="-fx-background-color: #2563eb;
+                   -fx-text-fill: white;
+                   -fx-font-weight: bold;
+                   -fx-background-radius: 6;"/>
+
+                <Button fx:id="megallokButton"
+                        text="Megállók kezelése"
+                        onAction="#megallokKezelese"
+                        prefWidth="180"
+                        prefHeight="35"
+                        style="-fx-background-color: #e2e8f0;
+                   -fx-text-fill: #334155;
+                   -fx-font-weight: bold;
+                   -fx-background-radius: 6;"/>
+
+            </HBox>
+
+        </VBox>
+    </top>
+
+    <!-- Állomáskezelő felület -->
+    <center>
+        <VBox spacing="12">
+
+            <padding>
+                <Insets top="10" bottom="20"
+                        left="25" right="25"/>
+            </padding>
+
+            <!-- Állomásadatok szerkesztése -->
+            <TitledPane text="Állomás adatainak szerkesztése"
+                        collapsible="false">
+
+                <GridPane fx:id="szerkesztoPanel"
+                          hgap="12" vgap="12">
+
+                    <padding>
+                        <Insets top="15" bottom="15"
+                                left="15" right="15"/>
+                    </padding>
+
+                    <columnConstraints>
+                        <ColumnConstraints minWidth="110"/>
+                        <ColumnConstraints hgrow="ALWAYS"/>
+                        <ColumnConstraints minWidth="110"/>
+                        <ColumnConstraints hgrow="ALWAYS"/>
+                    </columnConstraints>
+
+                    <!-- Állomás neve -->
+                    <Label text="Állomás neve:"
+                           GridPane.columnIndex="0"
+                           GridPane.rowIndex="0"/>
+
+                    <TextField fx:id="nevField"
+                               promptText="Pl. Debrecen"
+                               GridPane.columnIndex="1"
+                               GridPane.rowIndex="0"/>
+
+                    <!-- Település -->
+                    <Label text="Település:"
+                           GridPane.columnIndex="2"
+                           GridPane.rowIndex="0"/>
+
+                    <TextField fx:id="telepulesField"
+                               promptText="Pl. Debrecen"
+                               GridPane.columnIndex="3"
+                               GridPane.rowIndex="0"/>
+
+                    <!-- Vármegye -->
+                    <Label text="Vármegye:"
+                           GridPane.columnIndex="0"
+                           GridPane.rowIndex="1"/>
+
+                    <TextField fx:id="varmegyeField"
+                               promptText="Pl. Hajdú-Bihar"
+                               GridPane.columnIndex="1"
+                               GridPane.columnSpan="3"
+                               GridPane.rowIndex="1"/>
+
+                    <!-- Állomáskezelési gombok -->
+                    <HBox alignment="CENTER"
+                          spacing="10"
+                          GridPane.columnIndex="0"
+                          GridPane.columnSpan="4"
+                          GridPane.rowIndex="2">
+
+                        <padding>
+                            <Insets top="10"/>
+                        </padding>
+
+                        <Button text="Hozzáadás"
+                                onAction="#allomasHozzaadasa"
+                                prefWidth="135"
+                                prefHeight="35"
+                                style="-fx-background-color: #2563eb;
+                                       -fx-text-fill: white;
+                                       -fx-font-weight: bold;
+                                       -fx-background-radius: 6;
+                                       -fx-cursor: hand;"/>
+
+                        <Button text="Módosítás"
+                                onAction="#allomasModositasa"
+                                prefWidth="135"
+                                prefHeight="35"
+                                style="-fx-background-color: #d97706;
+                                       -fx-text-fill: white;
+                                       -fx-font-weight: bold;
+                                       -fx-background-radius: 6;
+                                       -fx-cursor: hand;"/>
+
+                        <Button text="Törlés"
+                                onAction="#allomasTorlese"
+                                prefWidth="135"
+                                prefHeight="35"
+                                style="-fx-background-color: #dc2626;
+                                       -fx-text-fill: white;
+                                       -fx-font-weight: bold;
+                                       -fx-background-radius: 6;
+                                       -fx-cursor: hand;"/>
+
+                        <Button text="Mezők ürítése"
+                                onAction="#mezokUritese"
+                                prefWidth="135"
+                                prefHeight="35"
+                                style="-fx-background-color: #64748b;
+                                       -fx-text-fill: white;
+                                       -fx-background-radius: 6;
+                                       -fx-cursor: hand;"/>
+
+                    </HBox>
+
+                </GridPane>
+
+            </TitledPane>
+
+            <!-- Állomáslista fejléce -->
+            <Label text="Meglévő állomások"
+                   style="-fx-font-size: 19px;
+                          -fx-font-weight: bold;"/>
+
+            <Label text="Módosításhoz vagy törléshez válassz ki egy állomást!"
+                   wrapText="true"
+                   style="-fx-text-fill: #64748b;
+                          -fx-font-size: 12px;"/>
+
+            <!-- Állomások táblázata -->
+            <TableView fx:id="allomasokTable"
+                       tableMenuButtonVisible="true"
+                       VBox.vgrow="ALWAYS">
+
+                <columns>
+
+                    <TableColumn fx:id="idColumn"
+                                 text="ID"
+                                 prefWidth="60"/>
+
+                    <TableColumn fx:id="nevColumn"
+                                 text="Állomás neve"
+                                 prefWidth="250"/>
+
+                    <TableColumn fx:id="telepulesColumn"
+                                 text="Település"
+                                 prefWidth="200"/>
+
+                    <TableColumn fx:id="varmegyeColumn"
+                                 text="Vármegye"
+                                 prefWidth="250"/>
+
+                </columns>
+
+            </TableView>
+
+            <!-- Állomáslista frissítése -->
+            <HBox alignment="CENTER_RIGHT">
+
+                <Button fx:id="frissitesButton"
+                        text="Lista frissítése"
+                        onAction="#allomasokBetoltese"
+                        prefWidth="140"
+                        prefHeight="32"
+                        style="-fx-background-color: #475569;
+                               -fx-text-fill: white;
+                               -fx-background-radius: 6;
+                               -fx-cursor: hand;"/>
+
+            </HBox>
+
+        </VBox>
+    </center>
+
+</BorderPane>

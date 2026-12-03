@@ -1,16 +1,26 @@
+/*
+ * BookingController.java
+ *
+ * A jegyfoglalási ablak kezelése,
+ * a szakaszár és a végösszeg megjelenítése,
+ * valamint a foglalás elküldése a backendnek.
+ */
+
 package com.example.myapplication.controller;
 
-import com.example.myapplication.Jarat;
+import com.example.myapplication.model.JaratTalalat;
+import com.example.myapplication.service.ApiService;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.stage.Stage;
 
-import java.time.LocalDate;
-import com.example.myapplication.service.ApiService;
-import com.fasterxml.jackson.databind.JsonNode;
-import javafx.application.Platform;
 import java.io.IOException;
+import java.time.LocalDate;
 
 public class BookingController {
 
@@ -24,15 +34,16 @@ public class BookingController {
     @FXML private Spinner<Integer> utasokSzamaSpinner;
     @FXML private Button foglalasButton;
 
-    private Jarat kivalasztottJarat;
+    private JaratTalalat kivalasztottJarat;
     private LocalDate utazasiDatum;
 
-    // A foglalási ablak indulásakor lefut
+    // A foglalási ablak inicializálása
     @FXML
     public void initialize() {
 
         // Jegytípusok betöltése
         jegyTipusCombo.setItems(
+
                 FXCollections.observableArrayList(
                         "Teljes árú",
                         "Kedvezményes (50% - teszt)"
@@ -43,38 +54,59 @@ public class BookingController {
 
         // Utasok számának beállítása
         utasokSzamaSpinner.setValueFactory(
-                new SpinnerValueFactory.IntegerSpinnerValueFactory(
+
+                new SpinnerValueFactory
+                        .IntegerSpinnerValueFactory(
                         1, 6, 1
                 )
         );
 
-        // Ha változik a jegytípus, újraszámoljuk az árat
-        jegyTipusCombo.setOnAction(event -> vegosszegFrissitese());
+        utasokSzamaSpinner.setEditable(false);
 
-        // Ha változik az utasok száma, újraszámoljuk az árat
+        // Jegytípus változásakor árfrissítés
+        jegyTipusCombo.setOnAction(
+                event -> vegosszegFrissitese()
+        );
+
+        // Utasszám változásakor árfrissítés
         utasokSzamaSpinner.valueProperty().addListener(
+
                 (obs, regi, uj) -> vegosszegFrissitese()
         );
     }
 
-    // A kiválasztott járat adatainak átadása
-    public void adatokBeallitasa(Jarat jarat, LocalDate datum) {
+    // A kiválasztott utazási szakasz adatainak átadása
+    public void adatokBeallitasa(
+            JaratTalalat jarat,
+            LocalDate datum
+    ) {
 
         this.kivalasztottJarat = jarat;
         this.utazasiDatum = datum;
 
+        // Kiválasztott útvonal
         utvonalLabel.setText(
-                jarat.getIndulas() + " → " + jarat.getErkezes()
+
+                jarat.indulas()
+                        + " → "
+                        + jarat.erkezes()
         );
 
+        // Utazás dátuma
         datumLabel.setText(datum.toString());
 
+        // Indulási és érkezési idő
         idoLabel.setText(
-                jarat.getIndulasIdo() + " – " +
-                        jarat.getErkezesIdo()
+
+                jarat.indulasIdo()
+                        + " – "
+                        + jarat.erkezesIdo()
         );
 
-        alapArLabel.setText(jarat.getAr() + " Ft");
+        // A kiválasztott szakasz alapára
+        alapArLabel.setText(
+                jarat.szakaszAr() + " Ft"
+        );
 
         vegosszegFrissitese();
     }
@@ -83,94 +115,155 @@ public class BookingController {
     private void vegosszegFrissitese() {
 
         if (kivalasztottJarat == null) {
+
             return;
         }
 
-        double kedvezmeny = 1.0;
+        int utasokSzama =
+                utasokSzamaSpinner.getValue();
 
-        if ("Kedvezményes (50% - teszt)".equals(
-                jegyTipusCombo.getValue())) {
-            kedvezmeny = 0.5;
-        }
-
-        int utasokSzama = utasokSzamaSpinner.getValue();
-
-        double osszeg =
-                kivalasztottJarat.getAr()
-                        * kedvezmeny
+        long osszeg =
+                (long) kivalasztottJarat.szakaszAr()
                         * utasokSzama;
 
-        vegosszegLabel.setText(
-                String.format("%,.0f Ft", osszeg)
-        );
+        // Kedvezmény alkalmazása
+        if ("Kedvezményes (50% - teszt)".equals(
+                jegyTipusCombo.getValue()
+        )) {
+
+            osszeg = Math.round(osszeg * 0.5);
+        }
+
+        // Végösszeg megjelenítése
+        vegosszegLabel.setText(osszeg + " Ft");
     }
 
+    // Foglalás véglegesítése
     @FXML
     private void foglalasVeglegesitese() {
 
-        // Ellenőrizzük, hogy minden szükséges adat rendelkezésre áll-e
-        if (kivalasztottJarat == null || utazasiDatum == null) {
-            hibaUzenet("Nincs kiválasztott járat vagy utazási dátum!");
+        if (kivalasztottJarat == null
+                || utazasiDatum == null) {
+
+            hibaUzenet(
+                    "Nincs kiválasztott járat "
+                            + "vagy utazási dátum!"
+            );
+
             return;
         }
 
-        String kivalasztottTipus = jegyTipusCombo.getValue();
+        String kivalasztottTipus =
+                jegyTipusCombo.getValue();
 
         if (kivalasztottTipus == null) {
+
             hibaUzenet("Válassz jegytípust!");
             return;
         }
 
-        // A Frontend jegytípusának átalakítása Backend-formátumra
+        // Jegytípus átalakítása backendformátumra
         String backendTipus;
 
         if (kivalasztottTipus.equals("Teljes árú")) {
+
             backendTipus = "TELJES_ARU";
-        } else if (kivalasztottTipus.equals("Kedvezményes (50% - teszt)")) {
+
+        } else if (kivalasztottTipus.equals(
+                "Kedvezményes (50% - teszt)"
+        )) {
+
             backendTipus = "KEDVEZMENYES";
+
         } else {
+
             hibaUzenet("Ismeretlen jegytípus!");
             return;
         }
 
-        int utasok = utasokSzamaSpinner.getValue();
-        int jaratId = kivalasztottJarat.getId();
-        String datum = utazasiDatum.toString();
+        // Foglalási adatok
+        int utasok =
+                utasokSzamaSpinner.getValue();
+
+        int jaratId =
+                kivalasztottJarat.jaratId();
+
+        int indulasId =
+                kivalasztottJarat.indulasId();
+
+        int erkezesId =
+                kivalasztottJarat.erkezesId();
+
+        int indulasSorrend =
+                kivalasztottJarat.indulasSorrend();
+
+        int erkezesSorrend =
+                kivalasztottJarat.erkezesSorrend();
+
+        String datum =
+                utazasiDatum.toString();
 
         // Dupla kattintás megakadályozása
-        foglalasButton.setDisable(true);
+        foglaltAllapot(true);
 
-        // A HTTP-kérést háttérszálon küldjük el
+        // Foglalás elküldése háttérszálon
         Thread szal = new Thread(() -> {
 
             try {
 
-                // Foglalás elküldése a Backendnek
-                JsonNode valasz = ApiService.foglalasLetrehozasa(
-                        jaratId,
-                        datum,
-                        backendTipus,
-                        utasok
-                );
+                JsonNode valasz =
+                        ApiService.foglalasLetrehozasa(
 
-                // A Backend által visszaadott adatok
-                int foglalasId = valasz.path("id").asInt();
-                int vegosszeg = valasz.path("vegosszeg").asInt();
+                                jaratId,
+
+                                indulasId,
+                                erkezesId,
+
+                                indulasSorrend,
+                                erkezesSorrend,
+
+                                datum,
+                                backendTipus,
+                                utasok
+                        );
+
+                // Backend által visszaadott adatok
+                int foglalasId =
+                        valasz.path("id").asInt();
+
+                int vegosszeg =
+                        valasz.path("vegosszeg").asInt();
 
                 Platform.runLater(() -> {
 
-                    Alert alert = new Alert(Alert.AlertType.INFORMATION);
+                    Alert alert = new Alert(
+                            Alert.AlertType.INFORMATION
+                    );
+
                     alert.setTitle("Sikeres foglalás!");
-                    alert.setHeaderText("A jegyfoglalás sikeresen létrejött!");
+
+                    alert.setHeaderText(
+                            "A jegyfoglalás sikeresen létrejött!"
+                    );
 
                     alert.setContentText(
-                            "Foglalás azonosítója: " + foglalasId + "\n" +
-                                    "Fizetendő összeg: " + vegosszeg + " Ft"
+
+                            "Foglalás azonosítója: "
+                                    + foglalasId
+
+                                    + "\nÚtvonal: "
+                                    + kivalasztottJarat.indulas()
+                                    + " → "
+                                    + kivalasztottJarat.erkezes()
+
+                                    + "\nFizetendő összeg: "
+                                    + vegosszeg
+                                    + " Ft"
                     );
 
                     alert.showAndWait();
 
-                    // Sikeres foglalás után bezárjuk az ablakot
+                    // Sikeres foglalás után ablak bezárása
                     Stage stage = (Stage) utvonalLabel
                             .getScene()
                             .getWindow();
@@ -181,15 +274,20 @@ public class BookingController {
             } catch (IOException | InterruptedException e) {
 
                 if (e instanceof InterruptedException) {
+
                     Thread.currentThread().interrupt();
                 }
 
+                e.printStackTrace();
+
                 Platform.runLater(() -> {
 
-                    foglalasButton.setDisable(false);
+                    foglaltAllapot(false);
 
                     hibaUzenet(
-                            "Nem sikerült elmenteni a foglalást: "
+
+                            "Nem sikerült elmenteni "
+                                    + "a foglalást: "
                                     + e.getMessage()
                     );
                 });
@@ -200,19 +298,36 @@ public class BookingController {
         szal.start();
     }
 
+    // Vezérlők tiltása foglalás közben
+    private void foglaltAllapot(boolean foglalt) {
+
+        foglalasButton.setDisable(foglalt);
+        jegyTipusCombo.setDisable(foglalt);
+        utasokSzamaSpinner.setDisable(foglalt);
+    }
+
     // Hibaüzenet megjelenítése
     private void hibaUzenet(String uzenet) {
 
-        Alert alert = new Alert(Alert.AlertType.ERROR);
+        Alert alert = new Alert(
+                Alert.AlertType.ERROR
+        );
+
         alert.setTitle("Foglalási hiba");
         alert.setHeaderText(null);
         alert.setContentText(uzenet);
+
         alert.showAndWait();
     }
 
     // Foglalási ablak bezárása
     @FXML
     private void bezaras() {
+
+        if (foglalasButton.isDisabled()) {
+
+            return;
+        }
 
         Stage stage = (Stage) utvonalLabel
                 .getScene()

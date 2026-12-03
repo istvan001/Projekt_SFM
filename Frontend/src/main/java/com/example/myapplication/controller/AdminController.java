@@ -1,275 +1,497 @@
+/*
+ * AdminController.java
+ *
+ * Ez az osztály a JegyGo JavaFX alkalmazás
+ * adminisztrátori járatkezelő felületének működéséért felel.
+ *
+ * Feladatai:
+ * - Az állomások betöltése a backendből.
+ * - Az indulási és célállomások kiválasztásának kezelése.
+ * - A meglévő járatok megjelenítése.
+ * - Új járatok hozzáadása.
+ * - Meglévő járatok módosítása és törlése.
+ * - A megadott adatok ellenőrzése.
+ * - Navigáció az állomáskezelő felületre.
+ */
+
 package com.example.myapplication.controller;
 
-import com.example.myapplication.Jarat;
+import com.example.myapplication.model.Allomas;
+import com.example.myapplication.Application;
+import com.example.myapplication.model.Jarat;
 import com.example.myapplication.service.ApiService;
 
 import javafx.application.Platform;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.stage.Stage;
 
+import java.io.IOException;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
-
-/*
- * AdminController.java
- *
- * Ez az osztály a JegyGo JavaFX alkalmazás
- * adminisztrátori felületének működéséért felel.
- * Megjeleníti az adatbázisban található járatokat,
- * lehetővé teszi új járatok hozzáadását és a meglévők törlését.
- * Ellenőrzi a felhasználó által megadott adatokat,
- * és az ApiService segítségével kommunikál a backenddel.
- */
+import java.util.ArrayList;
+import java.util.List;
 
 public class AdminController {
 
-    // Az új járat adatainak megadására szolgáló szövegmezők
-    @FXML private TextField indulasField;
-    @FXML private TextField erkezesField;
+    // Az indulási és célállomás legördülő listái
+    @FXML private ComboBox<Allomas> indulasCombo;
+    @FXML private ComboBox<Allomas> erkezesCombo;
+
+    // A járat további adatainak megadására szolgáló mezők
     @FXML private TextField indulasIdoField;
     @FXML private TextField erkezesIdoField;
     @FXML private TextField arField;
 
-    // A járatok megjelenítésére szolgáló táblázat és oszlopai
+    // A szerkesztőpanel és a vezérlőgombok
+    @FXML private Node szerkesztoPanel;
+    @FXML private Button frissitesButton;
+    @FXML private Button allomasokButton;
+
+    // A járatok megjelenítésére szolgáló táblázat
     @FXML private TableView<Jarat> jaratokTable;
+
+    // A táblázat oszlopai
     @FXML private TableColumn<Jarat, Integer> idColumn;
     @FXML private TableColumn<Jarat, String> indulasColumn;
     @FXML private TableColumn<Jarat, String> erkezesColumn;
     @FXML private TableColumn<Jarat, String> indulasIdoColumn;
     @FXML private TableColumn<Jarat, String> erkezesIdoColumn;
     @FXML private TableColumn<Jarat, Integer> arColumn;
+    @FXML private Button megallokButton;
+    // A backendből betöltött összes állomás
+    private List<Allomas> osszesAllomas = new ArrayList<>();
 
-    // Az adminfelület megnyitásakor automatikusan lefutó metódus
+    // Az adminfelület inicializálása
     @FXML
     public void initialize() {
 
-        // A táblázat oszlopainak igazítása a rendelkezésre álló szélességhez
+        // A táblázat oszlopainak automatikus méretezése
         jaratokTable.setColumnResizePolicy(
                 TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS
         );
 
-        // A táblázat oszlopainak összekapcsolása a Jarat objektum adataival
+        // A táblázat oszlopainak összekapcsolása
+        // a Jarat objektum adataival
         idColumn.setCellValueFactory(data ->
-                new SimpleObjectProperty<>(data.getValue().getId())
-        );
+                new SimpleObjectProperty<>(
+                        data.getValue().getId()));
 
         indulasColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(data.getValue().getIndulas())
-        );
+                new SimpleStringProperty(
+                        data.getValue().getIndulas()));
 
         erkezesColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(data.getValue().getErkezes())
-        );
+                new SimpleStringProperty(
+                        data.getValue().getErkezes()));
 
         indulasIdoColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(data.getValue().getIndulasIdo())
-        );
+                new SimpleStringProperty(
+                        data.getValue().getIndulasIdo()));
 
         erkezesIdoColumn.setCellValueFactory(data ->
-                new SimpleStringProperty(data.getValue().getErkezesIdo())
-        );
+                new SimpleStringProperty(
+                        data.getValue().getErkezesIdo()));
 
         arColumn.setCellValueFactory(data ->
-                new SimpleObjectProperty<>(data.getValue().getAr())
-        );
+                new SimpleObjectProperty<>(
+                        data.getValue().getAr()));
 
-        // Az adminfelület megnyitásakor betöltjük a járatokat
+        // Az indulási állomás változásának figyelése
+        indulasCombo.valueProperty()
+                .addListener((obs, regi, uj) ->
+                        celallomasokBetoltese());
+
+        // A kijelölt járat adatainak betöltése
+        // a szerkeszthető mezőkbe
+        jaratokTable.getSelectionModel()
+                .selectedItemProperty()
+                .addListener((obs, regi, uj) -> {
+
+                    if (uj != null) {
+
+                        // Az állomások megkeresése azonosító alapján
+                        Allomas indulas = allomasKeresese(
+                                uj.getIndulasId());
+
+                        Allomas erkezes = allomasKeresese(
+                                uj.getErkezesId());
+
+                        // A megfelelő állomások kiválasztása
+                        indulasCombo.setValue(indulas);
+
+                        celallomasokBetoltese();
+
+                        if (erkezesCombo.getItems()
+                                .contains(erkezes)) {
+
+                            erkezesCombo.setValue(erkezes);
+
+                        } else {
+
+                            erkezesCombo.setValue(null);
+                        }
+
+                        // A járat további adatainak betöltése
+                        indulasIdoField.setText(
+                                uj.getIndulasIdo());
+
+                        erkezesIdoField.setText(
+                                uj.getErkezesIdo());
+
+                        arField.setText(
+                                String.valueOf(uj.getAr()));
+                    }
+                });
+
+        // Az állomások és járatok betöltése
         jaratokBetoltese();
     }
 
-    // Az összes járat lekérése a backendből
+    // Az állomások és járatok lekérése a backendből
     @FXML
     private void jaratokBetoltese() {
 
-        // A HTTP-kérést külön szálon futtatjuk,
-        // hogy a JavaFX felülete közben ne akadjon meg
+        foglaltAllapot(true);
+
+        // A HTTP-kéréseket külön háttérszálon végezzük
         Thread szal = new Thread(() -> {
+
             try {
 
-                // Lekérjük az összes járatot az ApiService segítségével
-                var jaratok = ApiService.osszesJarat();
+                List<Allomas> allomasok = ApiService.osszesAllomas();
+                List<Jarat> jaratok = ApiService.osszesJarat();
 
-                // A táblázat frissítését a JavaFX felületi szálán végezzük
-                Platform.runLater(() ->
-                        jaratokTable.setItems(
-                                FXCollections.observableArrayList(jaratok)
-                        )
-                );
+                // A JavaFX felület frissítése
+                Platform.runLater(() -> {
+
+                    // A kijelölés és a mezők ürítése
+                    mezokUritese();
+
+                    // Az állomások eltárolása
+                    osszesAllomas = new ArrayList<>(allomasok);
+
+                    // Az indulási állomások feltöltése
+                    indulasCombo.setItems(
+                            FXCollections.observableArrayList(
+                                    osszesAllomas));
+
+                    // A célállomások feltöltése
+                    celallomasokBetoltese();
+
+                    // A járatok táblázatának feltöltése
+                    jaratokTable.setItems(
+                            FXCollections.observableArrayList(
+                                    jaratok));
+
+                    foglaltAllapot(false);
+                });
 
             } catch (Exception e) {
 
-                // Hiba esetén megjelenítjük a hibaüzenetet
                 e.printStackTrace();
 
-                Platform.runLater(() ->
-                        hiba("Nem sikerült betölteni a járatokat a backendből.")
-                );
+                Platform.runLater(() -> {
+
+                    foglaltAllapot(false);
+
+                    hiba("Nem sikerült betölteni az állomásokat "
+                            + "vagy a járatokat a backendből.");
+                });
             }
         });
 
-        // A háttérszál ne akadályozza az alkalmazás bezárását
         szal.setDaemon(true);
         szal.start();
     }
 
-    // Új járat hozzáadása az adminisztrátori felületen
+    // A választható célállomások betöltése
+    private void celallomasokBetoltese() {
+
+        // Az aktuálisan kiválasztott állomások lekérése
+        Allomas indulas = indulasCombo.getValue();
+        Allomas korabbiErkezes = erkezesCombo.getValue();
+
+        // Az indulási állomás kizárása a célállomások közül
+        List<Allomas> celallomasok = osszesAllomas.stream()
+
+                .filter(allomas ->
+                        indulas == null ||
+                                allomas.getId() != indulas.getId())
+
+                .toList();
+
+        // A célállomások listájának frissítése
+        erkezesCombo.setItems(
+                FXCollections.observableArrayList(
+                        celallomasok));
+
+        // A korábbi célállomás megtartása,
+        // amennyiben továbbra is kiválasztható
+        if (korabbiErkezes != null &&
+                celallomasok.contains(korabbiErkezes)) {
+
+            erkezesCombo.setValue(korabbiErkezes);
+
+        } else {
+
+            erkezesCombo.getSelectionModel().clearSelection();
+            erkezesCombo.setValue(null);
+        }
+    }
+
+
+    // Állomás megkeresése azonosító alapján
+    private Allomas allomasKeresese(int id) {
+
+        return osszesAllomas.stream()
+
+                .filter(allomas ->
+                        allomas.getId() == id)
+
+                .findFirst()
+
+                .orElse(null);
+    }
+
+
+    // Új járat hozzáadása
     @FXML
     private void jaratHozzaadasa() {
 
-        // A felhasználó által megadott adatok kiolvasása
-        String indulas = indulasField.getText().trim();
-        String erkezes = erkezesField.getText().trim();
-        String indulasIdo = indulasIdoField.getText().trim();
-        String erkezesIdo = erkezesIdoField.getText().trim();
-        String arSzoveg = arField.getText().trim();
+        jaratMentese(null);
+    }
 
-        // Ellenőrizzük, hogy az állomások meg vannak-e adva
-        if (indulas.isBlank() || erkezes.isBlank()) {
-            hiba("Add meg az indulási és célállomást!");
+    // Meglévő járat módosítása
+    @FXML
+    private void jaratModositasa() {
+
+        // A kijelölt járat lekérése
+        Jarat kivalasztott = jaratokTable
+                .getSelectionModel().getSelectedItem();
+
+        // A kijelölés ellenőrzése
+        if (kivalasztott == null) {
+
+            hiba("Először válassz ki egy járatot!");
             return;
         }
 
+        jaratMentese(kivalasztott.getId());
+    }
+
+
+    // Közös metódus a járatok hozzáadásához
+// és módosításához
+    private void jaratMentese(Integer id) {
+
+        // A kiválasztott állomások lekérése
+        Allomas indulasAllomas = indulasCombo.getValue();
+        Allomas erkezesAllomas = erkezesCombo.getValue();
+
+        // Mindkét állomás kiválasztásának ellenőrzése
+        if (indulasAllomas == null ||
+                erkezesAllomas == null) {
+
+            hiba("Válaszd ki az indulási és célállomást!");
+            return;
+        }
+
+        // Az állomások azonosítóinak lekérése
+        int indulasId = indulasAllomas.getId();
+        int erkezesId = erkezesAllomas.getId();
+
         // Az indulási és célállomás nem lehet azonos
-        if (indulas.equalsIgnoreCase(erkezes)) {
+        if (indulasId == erkezesId) {
+
             hiba("Az indulási és célállomás nem lehet azonos!");
             return;
         }
 
+        // A járat további adatainak kiolvasása
+        String indulasIdo = indulasIdoField.getText().trim();
+        String erkezesIdo = erkezesIdoField.getText().trim();
+        String arSzoveg = arField.getText().trim();
+
         int ar;
+
+        // Az időpontok formátumának ellenőrzése
+        if (!indulasIdo.matches("[0-9]{2}:[0-9]{2}")
+                || !erkezesIdo.matches("[0-9]{2}:[0-9]{2}")) {
+
+            hiba("Az időpont formátuma HH:mm legyen!");
+            return;
+        }
 
         try {
 
-            // Az indulási és érkezési időpontok ellenőrzése
+            // Az időpontok érvényességének ellenőrzése
             LocalTime.parse(indulasIdo);
             LocalTime.parse(erkezesIdo);
 
             // A jegyár átalakítása egész számmá
             ar = Integer.parseInt(arSzoveg);
 
-            // A jegyárnak pozitívnak kell lennie
+            // A jegyár ellenőrzése
             if (ar <= 0) {
+
                 hiba("A jegyárnak pozitívnak kell lennie!");
                 return;
             }
 
         } catch (DateTimeParseException e) {
 
-            // Hibás időpontformátum esetén figyelmeztetés
-            hiba("Az időpont formátuma HH:mm legyen!");
+            hiba("Érvénytelen indulási vagy érkezési időpont!");
             return;
 
         } catch (NumberFormatException e) {
 
-            // Ha a jegyár nem egész szám, hibaüzenetet jelenítünk meg
             hiba("A jegyár csak egész szám lehet!");
             return;
         }
 
-        // Az új járat adatait elküldjük a backendnek
-        Thread szal = new Thread(() -> {
-            try {
+        // Módosítás esetén megerősítés kérése
+        if (id != null && !megerosites(
+                "Járat módosítása",
+                "Biztosan módosítani szeretnéd a járatot?")) {
 
-                // A járat mentését a backend végzi
+            return;
+        }
+
+        // A járat adatainak továbbítása a backendnek
+        muveletVegrehajtasa(() -> {
+
+            if (id == null) {
+
+                // Új járat hozzáadása
                 ApiService.jaratHozzaadasa(
-                        indulas, erkezes,
-                        indulasIdo, erkezesIdo, ar
+                        indulasId,
+                        erkezesId,
+                        indulasIdo,
+                        erkezesIdo,
+                        ar
                 );
 
-                Platform.runLater(() -> {
+            } else {
 
-                    // Sikeres hozzáadásról tájékoztatjuk a felhasználót
-                    uzenet("A járat sikeresen hozzáadva!");
-
-                    // A beviteli mezők kiürítése
-                    indulasField.clear();
-                    erkezesField.clear();
-                    indulasIdoField.clear();
-                    erkezesIdoField.clear();
-                    arField.clear();
-
-                    // A táblázat frissítése az új járattal
-                    jaratokBetoltese();
-                });
-
-            } catch (Exception e) {
-
-                // Sikertelen mentés esetén hibaüzenet megjelenítése
-                e.printStackTrace();
-
-                Platform.runLater(() ->
-                        hiba("Nem sikerült hozzáadni a járatot.")
+                // Meglévő járat módosítása
+                ApiService.jaratModositasa(
+                        id,
+                        indulasId,
+                        erkezesId,
+                        indulasIdo,
+                        erkezesIdo,
+                        ar
                 );
             }
-        });
 
-        szal.setDaemon(true);
-        szal.start();
+        }, id == null
+                ? "A járat sikeresen hozzáadva!"
+                : "A járat sikeresen módosítva!");
     }
 
-    // A táblázatban kijelölt járat törlése
+
+    // A kijelölt járat törlése
     @FXML
     private void jaratTorlese() {
 
-        // Lekérjük a felhasználó által kijelölt járatot
-        Jarat kivalasztott =
-                jaratokTable.getSelectionModel().getSelectedItem();
+        // A kijelölt járat lekérése
+        Jarat kivalasztott = jaratokTable
+                .getSelectionModel().getSelectedItem();
 
-        // Ha nincs kijelölt járat, figyelmeztetést jelenítünk meg
         if (kivalasztott == null) {
+
             hiba("Először válassz ki egy járatot!");
             return;
         }
 
-        // Megerősítő ablak létrehozása a véletlen törlés elkerülésére
-        Alert megerosites =
-                new Alert(Alert.AlertType.CONFIRMATION);
+        // Megerősítés kérése a törlés előtt
+        if (!megerosites(
+                "Járat törlése",
+                "Biztosan törölni szeretnéd?\n"
+                        + kivalasztott.getIndulas()
+                        + " → "
+                        + kivalasztott.getErkezes())) {
 
-        megerosites.setTitle("Járat törlése");
-        megerosites.setHeaderText(
-                "Biztosan törölni szeretnéd?"
-        );
-
-        // Megjelenítjük a törlendő járat útvonalát
-        megerosites.setContentText(
-                kivalasztott.getIndulas() + " → "
-                        + kivalasztott.getErkezes()
-        );
-
-        // Megvárjuk a felhasználó döntését
-        var valasz = megerosites.showAndWait();
-
-        // Ha nem erősíti meg a törlést, megszakítjuk a műveletet
-        if (valasz.isEmpty() || valasz.get() != ButtonType.OK) {
             return;
         }
 
-        // A törlési kérést külön háttérszálon küldjük el
+        // A törlési kérés továbbítása a backendnek
+        muveletVegrehajtasa(
+
+                () -> ApiService.jaratTorlese(
+                        kivalasztott.getId()),
+
+                "A járat sikeresen törölve!"
+        );
+    }
+
+
+
+    // A beviteli mezők és kijelölések ürítése
+    private void mezokUritese() {
+
+        jaratokTable.getSelectionModel().clearSelection();
+
+        indulasCombo.getSelectionModel().clearSelection();
+        indulasCombo.setValue(null);
+
+        erkezesCombo.getSelectionModel().clearSelection();
+        erkezesCombo.setValue(null);
+
+        indulasIdoField.clear();
+        erkezesIdoField.clear();
+        arField.clear();
+    }
+
+    // A backendműveletek közös interfésze
+    @FunctionalInterface
+    private interface BackendMuvelet {
+
+        void vegrehajtas() throws Exception;
+    }
+
+    // Backendműveletek végrehajtása háttérszálon
+    private void muveletVegrehajtasa(
+            BackendMuvelet muvelet,
+            String sikerUzenet) {
+
+        foglaltAllapot(true);
+
         Thread szal = new Thread(() -> {
+
             try {
 
-                // A backend az azonosító alapján törli a járatot
-                ApiService.jaratTorlese(kivalasztott.getId());
+                // A backendművelet végrehajtása
+                muvelet.vegrehajtas();
 
+                // A felület frissítése sikeres művelet után
                 Platform.runLater(() -> {
 
-                    // Frissítjük a táblázatot
-                    jaratokBetoltese();
+                    mezokUritese();
 
-                    // Tájékoztatjuk a felhasználót a sikeres törlésről
-                    uzenet("A járat sikeresen törölve!");
+                    uzenet(sikerUzenet);
+
+                    jaratokBetoltese();
                 });
 
             } catch (Exception e) {
 
-                // Sikertelen törlés esetén hibaüzenetet jelenítünk meg
                 e.printStackTrace();
 
-                Platform.runLater(() ->
-                        hiba("Nem sikerült törölni a járatot.")
-                );
+                Platform.runLater(() -> {
+
+                    foglaltAllapot(false);
+
+                    hiba("A művelet nem sikerült!\n"
+                            + e.getMessage());
+                });
             }
         });
 
@@ -277,21 +499,99 @@ public class AdminController {
         szal.start();
     }
 
-    // Hibaüzenet megjelenítése felugró ablakban
+    // A vezérlők letiltása folyamatban lévő művelet alatt
+    private void foglaltAllapot(boolean foglalt) {
+
+        szerkesztoPanel.setDisable(foglalt);
+        jaratokTable.setDisable(foglalt);
+        frissitesButton.setDisable(foglalt);
+        allomasokButton.setDisable(foglalt);
+    }
+
+    // Átlépés az állomáskezelő felületre
+    @FXML
+    private void allomasokKezelese(ActionEvent event) {
+
+        try {
+
+            // Az állomáskezelő felület betöltése
+            FXMLLoader loader = new FXMLLoader(
+                    Application.class.getResource(
+                            "AllomasView.fxml"));
+
+            // A jelenlegi alkalmazásablak lekérése
+            Stage stage = (Stage) ((Node) event.getSource())
+                    .getScene().getWindow();
+
+            // A jelenlegi felület lecserélése
+            stage.getScene().setRoot(loader.load());
+
+        } catch (IOException e) {
+
+            e.printStackTrace();
+
+            hiba("Nem sikerült betölteni "
+                    + "az állomáskezelő felületet.");
+        }
+    }
+
+    // Megerősítő ablak megjelenítése
+    private boolean megerosites(
+            String cim, String szoveg) {
+
+        Alert alert = new Alert(
+                Alert.AlertType.CONFIRMATION);
+
+        alert.setTitle(cim);
+        alert.setHeaderText(null);
+        alert.setContentText(szoveg);
+
+        return alert.showAndWait()
+                .filter(gomb -> gomb == ButtonType.OK)
+                .isPresent();
+    }
+
+    // Hibaüzenet megjelenítése
     private void hiba(String szoveg) {
 
         Alert alert = new Alert(Alert.AlertType.ERROR);
+
+        alert.setTitle("Hiba");
         alert.setHeaderText(null);
         alert.setContentText(szoveg);
         alert.showAndWait();
     }
 
-    // Tájékoztató üzenet megjelenítése felugró ablakban
+    // Tájékoztató üzenet megjelenítése
     private void uzenet(String szoveg) {
 
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
+
+        alert.setTitle("Tájékoztatás");
         alert.setHeaderText(null);
         alert.setContentText(szoveg);
         alert.showAndWait();
+    }
+
+    // Átlépés a köztes megállók adminfelületére
+    @FXML
+    private void megallokKezelese(ActionEvent event) {
+
+        try {
+
+            FXMLLoader loader = new FXMLLoader(
+                    Application.class.getResource("MegalloView.fxml")
+            );
+
+            Stage stage = (Stage) ((Node) event.getSource())
+                    .getScene()
+                    .getWindow();
+
+            stage.getScene().setRoot(loader.load());
+
+        } catch (IOException e) {
+
+            e.printStackTrace();
+        }
     }
 }
