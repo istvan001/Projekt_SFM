@@ -27,7 +27,9 @@ import java.sql.*;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class JaratService {
@@ -317,6 +319,7 @@ public class JaratService {
         }
 
         List<JaratTalalat> talalatok = new ArrayList<>();
+        Set<String> egyediMenetrendiTalalatok = new HashSet<>();
 
         // A teljes útvonal összeállítása és
         // a kiválasztott szakasz árának kiszámítása
@@ -371,6 +374,7 @@ public class JaratService {
 
                 u1.indulas_ido,
                 u2.erkezes_ido,
+                j.vonat_megnevezes,
 
                 u1.sorrend AS indulas_sorrend,
                 u2.sorrend AS erkezes_sorrend,
@@ -432,6 +436,24 @@ public class JaratService {
                 // A keresési találatok feldolgozása
                 while (rs.next()) {
 
+                    // A régi adatbázis azonos menetrendi sorainak
+                    // összevonása, a foglalási rekordok megtartása mellett.
+                    String egyediKulcs = String.join("|",
+                            Integer.toString(rs.getInt("indulas_id")),
+                            Integer.toString(rs.getInt("erkezes_id")),
+                            rs.getString("indulas_ido"),
+                            rs.getString("erkezes_ido"),
+                            rs.getString("vonat_megnevezes"),
+                            Integer.toString(rs.getInt("indulas_sorrend")),
+                            Integer.toString(rs.getInt("erkezes_sorrend")),
+                            Integer.toString(rs.getInt("teljes_ar")),
+                            Integer.toString(rs.getInt("szakasz_ar"))
+                    );
+
+                    if (!egyediMenetrendiTalalatok.add(egyediKulcs)) {
+                        continue;
+                    }
+
                     talalatok.add(new JaratTalalat(
 
                             rs.getInt("jarat_id"),
@@ -444,6 +466,8 @@ public class JaratService {
 
                             rs.getString("indulas_ido"),
                             rs.getString("erkezes_ido"),
+
+                            rs.getString("vonat_megnevezes"),
 
                             rs.getInt("indulas_sorrend"),
                             rs.getInt("erkezes_sorrend"),

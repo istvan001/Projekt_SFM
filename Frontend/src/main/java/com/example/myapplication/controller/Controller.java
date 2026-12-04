@@ -58,6 +58,9 @@ public class Controller {
     // Utazási dátum és keresés
     @FXML private DatePicker datumPicker;
     @FXML private Button keresesButton;
+    @FXML private CheckBox intercitySzuro;
+    @FXML private CheckBox interregioSzuro;
+    @FXML private CheckBox szemelyvonatSzuro;
 
     // Lenyitható járattáblázat
     @FXML private TreeTableView<JaratSor> jaratokTable;
@@ -67,6 +70,7 @@ public class Controller {
     @FXML private TreeTableColumn<JaratSor, String> erkezesColumn;
     @FXML private TreeTableColumn<JaratSor, String> indulasIdoColumn;
     @FXML private TreeTableColumn<JaratSor, String> erkezesIdoColumn;
+    @FXML private TreeTableColumn<JaratSor, String> vonatColumn;
     @FXML private TreeTableColumn<JaratSor, String> menetidoColumn;
     @FXML private TreeTableColumn<JaratSor, String> arColumn;
 
@@ -77,6 +81,9 @@ public class Controller {
             new ArrayList<>();
 
     private List<Allomas> celallomasok =
+            new ArrayList<>();
+
+    private List<JaratTalalat> keresesiEredmenyek =
             new ArrayList<>();
 
     // Ténylegesen kiválasztott állomások
@@ -150,6 +157,10 @@ public class Controller {
         // Táblázat beállítása
         tablazatBeallitasa();
 
+        intercitySzuro.setOnAction(event -> jaratokSzurozese());
+        interregioSzuro.setOnAction(event -> jaratokSzurozese());
+        szemelyvonatSzuro.setOnAction(event -> jaratokSzurozese());
+
         // Dátumváltozás kezelése
         datumPicker.valueProperty().addListener(
 
@@ -176,6 +187,38 @@ public class Controller {
 
         listaElrejtese(indulasLista);
         listaElrejtese(erkezesLista);
+
+        // Fókuszba kerüléskor rögtön ajánlja fel az elérhető állomásokat.
+        indulasField.focusedProperty().addListener(
+                (obs, regi, uj) -> {
+                    if (uj && !foglalt) {
+                        listaElrejtese(erkezesLista);
+                        allomasokSzurese(
+                                indulasiAllomasok,
+                                indulasLista,
+                                kivalasztottIndulas == null
+                                        ? indulasField.getText()
+                                        : ""
+                        );
+                    }
+                }
+        );
+
+        erkezesField.focusedProperty().addListener(
+                (obs, regi, uj) -> {
+                    if (uj && !foglalt
+                            && !erkezesField.isDisabled()) {
+                        listaElrejtese(indulasLista);
+                        allomasokSzurese(
+                                celallomasok,
+                                erkezesLista,
+                                kivalasztottErkezes == null
+                                        ? erkezesField.getText()
+                                        : ""
+                        );
+                    }
+                }
+        );
 
         // Indulási állomás keresése
         indulasField.textProperty().addListener(
@@ -800,6 +843,14 @@ public class Controller {
             );
         });
 
+        // Vonat neve és típusa
+        vonatColumn.setCellValueFactory(data -> {
+            JaratSor sor = data.getValue().getValue();
+            return new SimpleStringProperty(
+                    sor.foSor() ? sor.jarat().vonatMegnevezes() : ""
+            );
+        });
+
         // Menetidő
         menetidoColumn.setCellValueFactory(data -> {
 
@@ -912,6 +963,7 @@ public class Controller {
         listaElrejtese(indulasLista);
         listaElrejtese(erkezesLista);
 
+        keresesiEredmenyek.clear();
         root.getChildren().clear();
 
         jaratokTable.setPlaceholder(
@@ -932,16 +984,8 @@ public class Controller {
 
                 Platform.runLater(() -> {
 
-                    for (JaratTalalat jarat : talalatok) {
-
-                        root.getChildren().add(
-                                jaratSorLetrehozasa(jarat)
-                        );
-                    }
-
-                    jaratokTable.setPlaceholder(
-                            new Label("Nincs megfelelő járat.")
-                    );
+                    keresesiEredmenyek = new ArrayList<>(talalatok);
+                    jaratokSzurozese();
 
                     foglaltAllapot(false);
                 });
@@ -967,6 +1011,36 @@ public class Controller {
 
         szal.setDaemon(true);
         szal.start();
+    }
+
+    private void jaratokSzurozese() {
+        root.getChildren().clear();
+
+        for (JaratTalalat jarat : keresesiEredmenyek) {
+            if (jaratTipusaKivalasztva(jarat.vonatMegnevezes())) {
+                root.getChildren().add(jaratSorLetrehozasa(jarat));
+            }
+        }
+
+        jaratokTable.setPlaceholder(new Label(
+                keresesiEredmenyek.isEmpty()
+                        ? "Nincs megfelelő járat."
+                        : "A kiválasztott szűrőknek nincs megfelelő járata."
+        ));
+    }
+
+    private boolean jaratTipusaKivalasztva(String vonatMegnevezes) {
+        String nev = vonatMegnevezes == null
+                ? ""
+                : vonatMegnevezes.toLowerCase(Locale.ROOT);
+
+        if (nev.contains("intercity")) {
+            return intercitySzuro.isSelected();
+        }
+        if (nev.contains("interrégió") || nev.contains("interregio")) {
+            return interregioSzuro.isSelected();
+        }
+        return szemelyvonatSzuro.isSelected();
     }
 
     // ==========================================
@@ -1437,6 +1511,7 @@ public class Controller {
 
     private void talalatokTorlese() {
 
+        keresesiEredmenyek.clear();
         root.getChildren().clear();
 
         jaratokTable.setPlaceholder(
@@ -1470,6 +1545,10 @@ public class Controller {
         datumPicker.setDisable(ertek);
 
         jaratokTable.setDisable(ertek);
+
+        intercitySzuro.setDisable(ertek);
+        interregioSzuro.setDisable(ertek);
+        szemelyvonatSzuro.setDisable(ertek);
 
         keresesGombFrissitese();
     }

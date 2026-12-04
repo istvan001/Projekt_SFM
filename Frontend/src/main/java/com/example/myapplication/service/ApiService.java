@@ -181,6 +181,7 @@ public class ApiService {
                     adat.path("erkezes").asText(),
                     adat.path("indulasIdo").asText(),
                     adat.path("erkezesIdo").asText(),
+
                     adat.path("ar").asInt()
             ));
         }
@@ -233,6 +234,7 @@ public class ApiService {
 
             String utazasDatuma,
             String jegyTipus,
+            String kocsiOsztaly,
             int utasokSzama
 
     ) throws IOException, InterruptedException {
@@ -253,11 +255,13 @@ public class ApiService {
 
                         "utazasDatuma", utazasDatuma,
                         "jegyTipus", jegyTipus,
+                        "kocsiOsztaly", kocsiOsztaly,
                         "utasokSzama", utasokSzama
 
                 )
         );
     }
+
     // A bejelentkezett felhasználó saját foglalásainak lekérése
     public static JsonNode sajatFoglalasok()
             throws IOException, InterruptedException {
@@ -276,6 +280,15 @@ public class ApiService {
         keres(
                 "DELETE",
                 "/foglalasok/" + foglalasId,
+                null
+        );
+    }
+
+    public static void lemondottFoglalasTorlese(int foglalasId)
+            throws IOException, InterruptedException {
+        keres(
+                "DELETE",
+                "/foglalasok/" + foglalasId + "/torles",
                 null
         );
     }
@@ -559,6 +572,8 @@ public class ApiService {
 
                     adat.path("indulasIdo").asText(),
                     adat.path("erkezesIdo").asText(),
+
+                    adat.path("vonatMegnevezes").asText("Személyvonat"),
 
                     adat.path("indulasSorrend").asInt(),
                     adat.path("erkezesSorrend").asInt(),

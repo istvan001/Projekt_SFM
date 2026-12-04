@@ -163,6 +163,13 @@
                   -fx-font-weight: bold;
                   -fx-text-fill: #334155;"/>
 
+    <HBox alignment="CENTER_LEFT" spacing="18">
+        <Label text="Vonattípus szűrése:" style="-fx-font-weight: bold;"/>
+        <CheckBox fx:id="intercitySzuro" text="InterCity" selected="true"/>
+        <CheckBox fx:id="interregioSzuro" text="InterRégió" selected="true"/>
+        <CheckBox fx:id="szemelyvonatSzuro" text="Személyvonat" selected="true"/>
+    </HBox>
+
     <!-- Lenyitható menetrendi táblázat -->
 
     <TreeTableView fx:id="jaratokTable"
@@ -211,6 +218,11 @@
             <TreeTableColumn fx:id="erkezesIdoColumn"
                              prefWidth="100"
                              text="Érkezési idő"
+                             sortable="false"/>
+
+            <TreeTableColumn fx:id="vonatColumn"
+                             prefWidth="180"
+                             text="Vonat neve és típusa"
                              sortable="false"/>
 
             <!-- Menetidő -->

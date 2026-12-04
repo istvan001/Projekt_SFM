@@ -23,6 +23,8 @@ public record JaratTalalat(
         String indulasIdo,
         String erkezesIdo,
 
+        String vonatMegnevezes,
+
         int indulasSorrend,
         int erkezesSorrend,
 

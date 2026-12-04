@@ -21,6 +21,7 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.List;
 
 public class BookingController {
 
@@ -29,6 +30,8 @@ public class BookingController {
     @FXML private Label idoLabel;
     @FXML private Label alapArLabel;
     @FXML private Label vegosszegLabel;
+    @FXML private Label osztalyLabel;
+    @FXML private ComboBox<String> osztalyCombo;
 
     @FXML private ComboBox<String> jegyTipusCombo;
     @FXML private Spinner<Integer> utasokSzamaSpinner;
@@ -36,6 +39,8 @@ public class BookingController {
 
     private JaratTalalat kivalasztottJarat;
     private LocalDate utazasiDatum;
+    private boolean intercity;
+    private boolean foglalasFolyamatban;
 
     // A foglalási ablak inicializálása
     @FXML
@@ -46,11 +51,21 @@ public class BookingController {
 
                 FXCollections.observableArrayList(
                         "Teljes árú",
-                        "Kedvezményes (50% - teszt)"
+                        "Diák (50% kedvezmény)",
+                        "Nyugdíjas (50% kedvezmény)"
                 )
         );
 
         jegyTipusCombo.getSelectionModel().selectFirst();
+
+        osztalyCombo.setItems(
+                FXCollections.observableArrayList(
+                        "2. osztály",
+                        "1. osztály",
+                        "Prémium"
+                )
+        );
+        osztalyCombo.getSelectionModel().selectFirst();
 
         // Utasok számának beállítása
         utasokSzamaSpinner.setValueFactory(
@@ -68,10 +83,17 @@ public class BookingController {
                 event -> vegosszegFrissitese()
         );
 
+        osztalyCombo.setOnAction(event -> {
+            vegosszegFrissitese();
+        });
+
         // Utasszám változásakor árfrissítés
         utasokSzamaSpinner.valueProperty().addListener(
 
-                (obs, regi, uj) -> vegosszegFrissitese()
+                (obs, regi, uj) -> {
+                    vegosszegFrissitese();
+                    foglalasGombFrissitese();
+                }
         );
     }
 
@@ -83,6 +105,13 @@ public class BookingController {
 
         this.kivalasztottJarat = jarat;
         this.utazasiDatum = datum;
+        intercity = jarat.vonatMegnevezes() != null
+                && jarat.vonatMegnevezes().toLowerCase(java.util.Locale.ROOT)
+                .contains("intercity");
+        osztalyLabel.setVisible(intercity);
+        osztalyLabel.setManaged(intercity);
+        osztalyCombo.setVisible(intercity);
+        osztalyCombo.setManaged(intercity);
 
         // Kiválasztott útvonal
         utvonalLabel.setText(
@@ -103,11 +132,6 @@ public class BookingController {
                         + jarat.erkezesIdo()
         );
 
-        // A kiválasztott szakasz alapára
-        alapArLabel.setText(
-                jarat.szakaszAr() + " Ft"
-        );
-
         vegosszegFrissitese();
     }
 
@@ -122,20 +146,49 @@ public class BookingController {
         int utasokSzama =
                 utasokSzamaSpinner.getValue();
 
-        long osszeg =
-                (long) kivalasztottJarat.szakaszAr()
-                        * utasokSzama;
+        long osztalyAr = Math.round(
+                kivalasztottJarat.szakaszAr() * osztalySzorzot()
+        );
+        alapArLabel.setText(osztalyAr + " Ft / fő");
 
-        // Kedvezmény alkalmazása
-        if ("Kedvezményes (50% - teszt)".equals(
-                jegyTipusCombo.getValue()
-        )) {
+        long osszeg = osztalyAr * utasokSzama;
+
+        // A diák- és nyugdíjasjegy 50%-os kedvezménnyel számol.
+        if (!"Teljes árú".equals(jegyTipusCombo.getValue())) {
 
             osszeg = Math.round(osszeg * 0.5);
         }
 
         // Végösszeg megjelenítése
         vegosszegLabel.setText(osszeg + " Ft");
+    }
+
+    private double osztalySzorzot() {
+        if (!intercity) {
+            return 1.0;
+        }
+        String osztaly = osztalyCombo.getValue();
+        if (osztaly != null && osztaly.startsWith("1.")) {
+            return 1.5;
+        }
+        if (osztaly != null && osztaly.startsWith("Prémium")) {
+            return 2.0;
+        }
+        return 1.0;
+    }
+
+    private String osztalyKod() {
+        if (!intercity) {
+            return "NEM_IC";
+        }
+        String osztaly = osztalyCombo.getValue();
+        if (osztaly != null && osztaly.startsWith("1.")) {
+            return "ELSO";
+        }
+        if (osztaly != null && osztaly.startsWith("Prémium")) {
+            return "PREMIUM";
+        }
+        return "MASODIK";
     }
 
     // Foglalás véglegesítése
@@ -169,11 +222,13 @@ public class BookingController {
 
             backendTipus = "TELJES_ARU";
 
-        } else if (kivalasztottTipus.equals(
-                "Kedvezményes (50% - teszt)"
-        )) {
+        } else if (kivalasztottTipus.startsWith("Diák")) {
 
-            backendTipus = "KEDVEZMENYES";
+            backendTipus = "DIAK";
+
+        } else if (kivalasztottTipus.startsWith("Nyugdíjas")) {
+
+            backendTipus = "NYUGDIJAS";
 
         } else {
 
@@ -184,6 +239,8 @@ public class BookingController {
         // Foglalási adatok
         int utasok =
                 utasokSzamaSpinner.getValue();
+
+        String backendOsztaly = osztalyKod();
 
         int jaratId =
                 kivalasztottJarat.jaratId();
@@ -224,6 +281,7 @@ public class BookingController {
 
                                 datum,
                                 backendTipus,
+                                backendOsztaly,
                                 utasok
                         );
 
@@ -233,6 +291,9 @@ public class BookingController {
 
                 int vegosszeg =
                         valasz.path("vegosszeg").asInt();
+                String kiosztottHelyek = helyekSzovege(
+                        valasz.path("helyek")
+                );
 
                 Platform.runLater(() -> {
 
@@ -259,6 +320,11 @@ public class BookingController {
                                     + "\nFizetendő összeg: "
                                     + vegosszeg
                                     + " Ft"
+
+                                    + (intercity
+                                    ? "\nOsztály: " + osztalyCombo.getValue()
+                                    + "\nKocsi és ülés: " + kiosztottHelyek
+                                    : "")
                     );
 
                     alert.showAndWait();
@@ -298,12 +364,34 @@ public class BookingController {
         szal.start();
     }
 
+    private String helyekSzovege(JsonNode helyek) {
+        if (helyek == null || !helyek.isArray() || helyek.isEmpty()) {
+            return "—";
+        }
+        List<String> nevek = new java.util.ArrayList<>();
+        for (JsonNode hely : helyek) {
+            nevek.add(
+                    hely.path("kocsiSzam").asInt()
+                            + ". kocsi, "
+                            + hely.path("ulesSzam").asInt()
+                            + ". ülés"
+            );
+        }
+        return String.join("; ", nevek);
+    }
+
     // Vezérlők tiltása foglalás közben
     private void foglaltAllapot(boolean foglalt) {
 
-        foglalasButton.setDisable(foglalt);
+        foglalasFolyamatban = foglalt;
+        foglalasGombFrissitese();
         jegyTipusCombo.setDisable(foglalt);
         utasokSzamaSpinner.setDisable(foglalt);
+        osztalyCombo.setDisable(foglalt);
+    }
+
+    private void foglalasGombFrissitese() {
+        foglalasButton.setDisable(foglalasFolyamatban);
     }
 
     // Hibaüzenet megjelenítése

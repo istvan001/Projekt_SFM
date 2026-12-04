@@ -46,6 +46,7 @@ public class BookingController {
 
             String utazasDatuma,
             String jegyTipus,
+            String kocsiOsztaly,
             int utasokSzama
 
     ) {}
@@ -80,6 +81,7 @@ public class BookingController {
 
                     request.utazasDatuma(),
                     request.jegyTipus(),
+                    request.kocsiOsztaly(),
                     request.utasokSzama()
 
             );
@@ -134,6 +136,22 @@ public class BookingController {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "A foglalás nem található vagy már lemondták!"
+            );
+        }
+    }
+
+    @DeleteMapping("/{id}/torles")
+    public void torles(
+            @RequestHeader(value = "Authorization", required = false)
+            String token,
+            @PathVariable int id
+    ) throws SQLException {
+        int felhasznaloId = authService.felhasznaloIdLekerdezese(token);
+        boolean sikeres = bookingService.torles(id, felhasznaloId);
+        if (!sikeres) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "A lemondott foglalás nem található."
             );
         }
     }

@@ -51,10 +51,21 @@
 
         <Label fx:id="idoLabel"/>
 
-        <Label text="Szakasz alapára / fő:"/>
+        <Label text="Szakasz ára / fő:"/>
 
         <Label fx:id="alapArLabel"
                style="-fx-font-weight: bold;"/>
+
+    </VBox>
+
+    <VBox spacing="8">
+
+        <Label fx:id="osztalyLabel" text="InterCity kocsiosztály"/>
+
+        <ComboBox fx:id="osztalyCombo"
+                  prefWidth="400"
+                  maxWidth="400"
+                  promptText="Válassz kocsiosztályt"/>
 
     </VBox>
 

@@ -7,11 +7,14 @@
 
 package com.example.backend.model;
 
+import java.util.List;
+
 public class Booking {
 
     private final int id;
     private final int felhasznaloId;
     private final int jaratId;
+    private final String vonatMegnevezes;
 
     private final int indulasId;
     private final int erkezesId;
@@ -24,6 +27,8 @@ public class Booking {
 
     private final String utazasDatuma;
     private final String jegyTipus;
+    private final String kocsiOsztaly;
+    private final List<UlesFoglalas> helyek;
 
     private final int utasokSzama;
     private final Integer alapAr;
@@ -35,6 +40,7 @@ public class Booking {
             int id,
             int felhasznaloId,
             int jaratId,
+            String vonatMegnevezes,
             int indulasId,
             int erkezesId,
             String indulas,
@@ -43,6 +49,8 @@ public class Booking {
             String erkezesIdo,
             String utazasDatuma,
             String jegyTipus,
+            String kocsiOsztaly,
+            List<UlesFoglalas> helyek,
             int utasokSzama,
             Integer alapAr,
             int vegosszeg,
@@ -52,6 +60,7 @@ public class Booking {
         this.id = id;
         this.felhasznaloId = felhasznaloId;
         this.jaratId = jaratId;
+        this.vonatMegnevezes = vonatMegnevezes;
 
         this.indulasId = indulasId;
         this.erkezesId = erkezesId;
@@ -64,6 +73,8 @@ public class Booking {
 
         this.utazasDatuma = utazasDatuma;
         this.jegyTipus = jegyTipus;
+        this.kocsiOsztaly = kocsiOsztaly;
+        this.helyek = List.copyOf(helyek);
 
         this.utasokSzama = utasokSzama;
         this.alapAr = alapAr;
@@ -82,6 +93,10 @@ public class Booking {
 
     public int getJaratId() {
         return jaratId;
+    }
+
+    public String getVonatMegnevezes() {
+        return vonatMegnevezes;
     }
 
     public int getIndulasId() {
@@ -114,6 +129,14 @@ public class Booking {
 
     public String getJegyTipus() {
         return jegyTipus;
+    }
+
+    public String getKocsiOsztaly() {
+        return kocsiOsztaly;
+    }
+
+    public List<UlesFoglalas> getHelyek() {
+        return helyek;
     }
 
     public int getUtasokSzama() {

@@ -6,7 +6,7 @@
       fx:controller="com.example.myapplication.controller.SajatFoglalasokController"
       spacing="15"
       alignment="TOP_CENTER"
-      prefWidth="950"
+      prefWidth="1380"
       prefHeight="550"
       style="-fx-padding: 25; -fx-background-color: #f8fafc;">
 
@@ -24,40 +24,48 @@
         <columns>
             <TableColumn fx:id="azonositoColumn"
                          text="Azonosító"
-                         prefWidth="80"/>
+                         prefWidth="70"/>
 
             <TableColumn fx:id="jaratColumn"
                          text="Járat"
-                         prefWidth="100"/>
+                         prefWidth="420"/>
 
             <TableColumn fx:id="datumColumn"
                          text="Utazás dátuma"
-                         prefWidth="140"/>
+                         prefWidth="125"/>
 
             <TableColumn fx:id="jegyTipusColumn"
                          text="Jegytípus"
-                         prefWidth="130"/>
+                         prefWidth="155"/>
+
+            <TableColumn fx:id="helyekColumn"
+                         text="Kocsi / ülés"
+                         prefWidth="190"/>
 
             <TableColumn fx:id="utasokColumn"
                          text="Utasok"
-                         prefWidth="80"/>
+                         prefWidth="65"/>
 
             <TableColumn fx:id="osszegColumn"
                          text="Végösszeg"
-                         prefWidth="120"/>
+                         prefWidth="105"/>
 
             <TableColumn fx:id="allapotColumn"
                          text="Állapot"
-                         prefWidth="100"/>
+                         prefWidth="90"/>
 
             <TableColumn fx:id="lemondasColumn"
                          text="Művelet"
-                         prefWidth="130"/>
+                         prefWidth="110"/>
         </columns>
     </TableView>
 
     <Button text="Frissítés"
             onAction="#foglalasokBetoltese"
             style="-fx-background-color: #2563eb; -fx-text-fill: white; -fx-background-radius: 8; -fx-padding: 8 20;"/>
+
+    <Button text="Vissza"
+            onAction="#visszalepes"
+            style="-fx-background-color: #64748b; -fx-text-fill: white; -fx-background-radius: 8; -fx-padding: 8 20;"/>
 
 </VBox>
