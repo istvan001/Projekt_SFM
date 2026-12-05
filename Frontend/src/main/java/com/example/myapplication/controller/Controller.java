@@ -590,9 +590,10 @@ public class Controller {
         // Maximum 8 látható találat.
         // A többi görgetéssel érhető el.
         lista.setPrefHeight(
-                Math.min(talalatok.size(), 8) * 32 + 4
+                Math.min(talalatok.size(), 3) * 32 + 4
         );
-
+        lista.setMinHeight(lista.getPrefHeight());
+        lista.setMaxHeight(lista.getPrefHeight());
         lista.setVisible(true);
         lista.setManaged(true);
     }
