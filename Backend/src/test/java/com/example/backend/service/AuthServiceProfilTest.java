@@ -66,10 +66,10 @@ class AuthServiceProfilTest {
             var foglalt = assertThrows(ResponseStatusException.class,
                     () -> service.profilMentese(conn, 1, "Uj Elek", "masik@example.com", "Tesztjelszo1", ""));
             assertEquals(HttpStatus.CONFLICT, foglalt.getStatusCode());
-            var nevFoglalt = assertThrows(ResponseStatusException.class,
-                    () -> service.profilMentese(conn, 1, "masik elek", "uj@example.com", "Tesztjelszo1", ""));
-            assertEquals(HttpStatus.CONFLICT, nevFoglalt.getStatusCode());
             assertEquals("Teszt Elek", service.profilLekerdezese(conn, 1).nev());
+            // Azonos név megengedett, mert e-mail alapján egyértelmű a belépés.
+            assertEquals("Masik Elek", service.profilMentese(conn, 1, "Masik Elek",
+                    "uj@example.com", "Tesztjelszo1", "").nev());
         }
     }
 

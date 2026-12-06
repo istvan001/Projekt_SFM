@@ -26,12 +26,10 @@
     <VBox alignment="CENTER"
           spacing="10"
           maxWidth="300">
+        <Label text="E-mail-cím vagy felhasználónév"/>
+        <TextField fx:id="userField"/>
 
-        <TextField fx:id="userField"
-                   promptText="Felhasználónév"
-                   maxWidth="Infinity"/>
-
-
+        <Label text="Jelszó"/>
         <HBox spacing="5" alignment="CENTER_LEFT">
 
             <StackPane HBox.hgrow="ALWAYS">

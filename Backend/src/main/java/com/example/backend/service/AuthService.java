@@ -85,78 +85,71 @@ public class AuthService {
         }
     }
 
-    // Felhasználó bejelentkeztetése
-    public LoginResult login(String nev, String jelszo)
-            throws SQLException {
+    // Felhasználó bejelentkeztetése e-mail-címmel vagy egyedi névvel.
+    public LoginResult login(String azonosito, String jelszo) throws SQLException {
+        try (Connection conn = Database.connect()) {
+            return login(conn, azonosito, jelszo);
+        }
+    }
 
-        // Felhasználó keresése név alapján, kis- és nagybetűktől függetlenül
-        String sql = """
-                SELECT id, jelszo, admin
-                FROM felhasznalok
-                WHERE nev = ? COLLATE NOCASE
-                """;
-
-        try (Connection conn = Database.connect();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-
-            stmt.setString(1, nev.trim());
-
+    // A külön kapcsolat lehetővé teszi a memóriabeli adatbázissal történő tesztelést.
+    LoginResult login(Connection conn, String azonosito, String jelszo) throws SQLException {
+        if (azonosito == null || azonosito.isBlank() || jelszo == null
+                || jelszo.isEmpty()
+                || jelszo.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            throw hibasBelepes();
+        }
+        azonosito = azonosito.trim();
+        // E-mail esetén csak az e-mail mezőben keresünk; név esetén csak a névben.
+        String sql = azonosito.contains("@")
+                ? "SELECT id, jelszo, admin FROM felhasznalok WHERE email = ? COLLATE NOCASE LIMIT 2"
+                : "SELECT id, jelszo, admin FROM felhasznalok WHERE nev = ? COLLATE NOCASE LIMIT 2";
+        int id;
+        boolean admin;
+        String taroltJelszo;
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, azonosito);
             try (ResultSet rs = stmt.executeQuery()) {
-
-                // Ha nem létezik a felhasználó, elutasítjuk a bejelentkezést
                 if (!rs.next()) {
-                    throw new ResponseStatusException(
-                            HttpStatus.UNAUTHORIZED,
-                            "Hibás bejelentkezési adatok!");
+                    throw hibasBelepes();
                 }
-
-                // Felhasználói adatok kiolvasása
-                int id = rs.getInt("id");
-                boolean admin = rs.getInt("admin") == 1;
-                String taroltJelszo = rs.getString("jelszo");
-
-                // Megállapítjuk, hogy a jelszó régi, egyszerű szöveges formátumú-e
-                boolean regiJelszo = taroltJelszo != null
-                        && !taroltJelszo.startsWith("$2");
-
-                // Ellenőrizzük a megadott jelszót
-                boolean helyes = taroltJelszo != null
-                        && (regiJelszo
-                        ? taroltJelszo.equals(jelszo)
-                        : encoder.matches(jelszo, taroltJelszo));
-
-                if (!helyes) {
-                    throw new ResponseStatusException(
-                            HttpStatus.UNAUTHORIZED,
-                            "Hibás bejelentkezési adatok!");
+                id = rs.getInt("id");
+                admin = rs.getInt("admin") == 1;
+                taroltJelszo = rs.getString("jelszo");
+                // Azonos nevű fiókoknál nem választunk önkényesen felhasználót.
+                if (rs.next()) {
+                    throw hibasBelepes();
                 }
-
-                // A régi jelszót sikeres bejelentkezés után BCrypt-hashre cseréljük
-                if (regiJelszo) {
-                    try (PreparedStatement update = conn.prepareStatement(
-                            "UPDATE felhasznalok SET jelszo = ? WHERE id = ?")) {
-
-                        update.setString(1, encoder.encode(jelszo));
-                        update.setInt(2, id);
-                        update.executeUpdate();
-                    }
-                }
-
-                // Véletlenszerű, 32 bájtos belépési token létrehozása
-                byte[] bytes = new byte[32];
-                random.nextBytes(bytes);
-
-                String token = Base64.getUrlEncoder()
-                        .withoutPadding()
-                        .encodeToString(bytes);
-
-                // A tokent összekapcsoljuk a felhasználó azonosítójával
-                sessions.put(token, id);
-
-                // Visszaadjuk a bejelentkezett felhasználó adatait
-                return new LoginResult(id, admin, token);
             }
         }
+        boolean regiJelszo = taroltJelszo != null && !taroltJelszo.startsWith("$2");
+        boolean helyes = taroltJelszo != null && (regiJelszo
+                ? taroltJelszo.equals(jelszo) : encoder.matches(jelszo, taroltJelszo));
+        if (!helyes) {
+            throw hibasBelepes();
+        }
+        // A korábbi egyszerű szöveges jelszavak migrációját megtartjuk.
+        if (regiJelszo) {
+            try (PreparedStatement update = conn.prepareStatement(
+                    "UPDATE felhasznalok SET jelszo = ? WHERE id = ? AND jelszo = ?")) {
+                update.setString(1, encoder.encode(jelszo));
+                update.setInt(2, id);
+                update.setString(3, taroltJelszo);
+                if (update.executeUpdate() != 1) {
+                    throw hibasBelepes();
+                }
+            }
+        }
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        sessions.put(token, id);
+        return new LoginResult(id, admin, token);
+    }
+
+    private ResponseStatusException hibasBelepes() {
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                "Hibás bejelentkezési adatok! Azonos nevű fiókoknál használj e-mail-címet.");
     }
 
     // A profil soha nem tartalmazza a jelszó hash-ét.
@@ -216,9 +209,8 @@ public class AuthService {
                     "Az új jelszó legalább 8 karakter és legfeljebb 72 UTF-8 bájt legyen!");
         }
         String tarolt;
-        String regiNev;
         try (PreparedStatement stmt = conn.prepareStatement(
-                "SELECT nev, jelszo FROM felhasznalok WHERE id = ?")) {
+                "SELECT jelszo FROM felhasznalok WHERE id = ?")) {
             stmt.setInt(1, id);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (!rs.next()) {
@@ -226,7 +218,6 @@ public class AuthService {
                             "A felhasználó nem található!");
                 }
                 tarolt = rs.getString("jelszo");
-                regiNev = rs.getString("nev");
             }
         }
         // A bejelentkezés a régi jelszavakat már BCrypt-re alakítja.
@@ -237,13 +228,11 @@ public class AuthService {
                     "Hibás jelenlegi jelszó!");
         }
         String ujHash = jelszoCsere ? encoder.encode(ujJelszo) : tarolt;
-        // A név alapú belépés miatt új, más által használt nevet nem engedünk.
+        // A név nem egyedi azonosító; az e-mail-cím viszont egyedi.
         // A régi hash ellenőrzése megakadályozza egy időközbeni jelszócsere felülírását.
         String sql = """
                 UPDATE felhasznalok SET nev = ?, email = ?, jelszo = ?
                 WHERE id = ? AND jelszo = ?
-                  AND (? = ? COLLATE NOCASE OR NOT EXISTS (
-                      SELECT 1 FROM felhasznalok WHERE id <> ? AND nev = ? COLLATE NOCASE))
                   AND NOT EXISTS (SELECT 1 FROM felhasznalok
                       WHERE id <> ? AND email = ? COLLATE NOCASE)
                 """;
@@ -253,15 +242,11 @@ public class AuthService {
             stmt.setString(3, ujHash);
             stmt.setInt(4, id);
             stmt.setString(5, tarolt);
-            stmt.setString(6, nev);
-            stmt.setString(7, regiNev);
-            stmt.setInt(8, id);
-            stmt.setString(9, nev);
-            stmt.setInt(10, id);
-            stmt.setString(11, email);
+            stmt.setInt(6, id);
+            stmt.setString(7, email);
             if (stmt.executeUpdate() != 1) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "A név vagy e-mail foglalt, vagy az adatok időközben változtak!");
+                        "Az e-mail foglalt, vagy az adatok időközben változtak!");
             }
         } catch (SQLException e) {
             if (e.getErrorCode() == 19) {
