@@ -47,7 +47,7 @@ public class LoginController {
 
         // Ellenőrizzük, hogy mindkét mező ki van-e töltve
         if (felhasznalo.isEmpty() || jelszo.isEmpty()) {
-            uzenet("Add meg a felhasználónevedet és a jelszavadat!");
+            uzenet("Add meg az e-mail-címedet vagy a nevedet, valamint a jelszavadat!");
             return;
         }
 
@@ -91,9 +91,12 @@ public class LoginController {
         } catch (Exception e) {
 
             // Sikertelen bejelentkezés vagy kapcsolódási hiba kezelése
-            e.printStackTrace();
-
-            uzenet("Sikertelen bejelentkezés! Ellenőrizd az adatokat és a backend kapcsolatát.");
+            if ("Backend hiba (HTTP 401)".equals(e.getMessage())) {
+                uzenet("Helytelen e-mail-cím, felhasználónév vagy jelszó!");
+            } else {
+                e.printStackTrace();
+                uzenet("Sikertelen bejelentkezés! Ellenőrizd a backend kapcsolatát.");
+            }
         }
     }
 

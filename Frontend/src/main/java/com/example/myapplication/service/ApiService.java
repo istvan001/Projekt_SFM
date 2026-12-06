@@ -162,6 +162,32 @@ public class ApiService {
         return userId;
     }
 
+    public record ProfilAdatok(String nev, String email) {}
+
+    public static ProfilAdatok profilLekerdezese() throws IOException, InterruptedException {
+        JsonNode valasz = keres("GET", "/auth/profile", null);
+        return new ProfilAdatok(valasz.path("nev").asText(), valasz.path("email").asText());
+    }
+
+    public static ProfilAdatok profilMentese(String nev, String email,
+                                            String aktualisJelszo, String ujJelszo)
+            throws IOException, InterruptedException {
+        JsonNode valasz = keres("PUT", "/auth/profile", Map.of(
+                "nev", nev, "email", email, "aktualisJelszo", aktualisJelszo,
+                "ujJelszo", ujJelszo));
+        return new ProfilAdatok(valasz.path("nev").asText(), valasz.path("email").asText());
+    }
+
+    // Sikeres kijelentkezés után töröljük a helyi munkamenet adatait.
+    public static void logout() throws IOException, InterruptedException {
+        if (token != null && !token.isBlank()) {
+            keres("POST", "/auth/logout", null);
+        }
+        token = null;
+        admin = false;
+        userId = -1;
+    }
+
     // Az összes járat lekérése a backendből
     // Az összes járat lekérése a backendből
     public static List<Jarat> osszesJarat()

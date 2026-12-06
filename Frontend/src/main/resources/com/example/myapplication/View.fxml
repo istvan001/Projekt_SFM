@@ -29,14 +29,21 @@
 
     <!-- Saját foglalások -->
 
-    <Button text="Saját foglalásaim"
-            onAction="#sajatFoglalasokMegnyitasa"
-            prefWidth="200"
-            prefHeight="35"
-            style="-fx-background-color: #2563eb;
-                   -fx-text-fill: white;
-                   -fx-font-size: 14px;
-                   -fx-background-radius: 8px;"/>
+    <HBox alignment="CENTER" spacing="10">
+        <Button text="Saját foglalásaim"
+                onAction="#sajatFoglalasokMegnyitasa"
+                prefWidth="175" prefHeight="35"
+                style="-fx-background-color: #2563eb; -fx-text-fill: white;
+                       -fx-font-size: 14px; -fx-background-radius: 8px;"/>
+        <Button text="Profilom" onAction="#profilMegnyitasa"
+                prefWidth="135" prefHeight="35"
+                style="-fx-background-color: #2563eb; -fx-text-fill: white;
+                       -fx-font-size: 14px; -fx-background-radius: 8px;"/>
+        <Button text="Kijelentkezés" onAction="#kijelentkezes"
+                prefWidth="135" prefHeight="35"
+                style="-fx-background-color: #e2e8f0; -fx-text-fill: #334155;
+                       -fx-font-size: 14px; -fx-background-radius: 8px;"/>
+    </HBox>
 
     <Label text="Járatok keresése"
            style="-fx-font-size: 20px;

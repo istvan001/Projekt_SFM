@@ -508,6 +508,16 @@ public class AdminController {
         allomasokButton.setDisable(foglalt);
     }
 
+    @FXML
+    private void profilMegnyitasa(javafx.event.ActionEvent event) {
+        ProfilAblak.megnyitas((Button) event.getSource());
+    }
+
+    @FXML
+    private void kijelentkezes(ActionEvent event) {
+        Kijelentkezes.inditasa((Button) event.getSource());
+    }
+
     // Átlépés az állomáskezelő felületre
     @FXML
     private void allomasokKezelese(ActionEvent event) {

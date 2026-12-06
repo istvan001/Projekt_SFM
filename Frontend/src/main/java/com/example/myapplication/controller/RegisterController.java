@@ -71,9 +71,14 @@ public class RegisterController {
         } catch (Exception e) {
 
             // Sikertelen regisztráció vagy kapcsolódási hiba kezelése
-            e.printStackTrace();
-
-            uzenet("Nem sikerült a regisztráció. Ellenőrizd az adatokat és a backend kapcsolatát.");
+            if ("Backend hiba (HTTP 409)".equals(e.getMessage())) {
+                uzenet("Ez az e-mail-cím már használatban van!");
+            } else if ("Backend hiba (HTTP 400)".equals(e.getMessage())) {
+                uzenet("Érvénytelen regisztrációs adatok!");
+            } else {
+                e.printStackTrace();
+                uzenet("Nem sikerült a regisztráció. Ellenőrizd a backend kapcsolatát.");
+            }
         }
     }
 

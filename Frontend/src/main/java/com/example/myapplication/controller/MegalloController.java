@@ -42,6 +42,16 @@ import java.util.List;
 public class MegalloController {
 
     @FXML
+    private void profilMegnyitasa(ActionEvent event) {
+        ProfilAblak.megnyitas((Button) event.getSource());
+    }
+
+    @FXML
+    private void kijelentkezes(ActionEvent event) {
+        Kijelentkezes.inditasa((Button) event.getSource());
+    }
+
+    @FXML
     private ComboBox<Jarat> jaratCombo;
 
     @FXML
