@@ -1459,6 +1459,11 @@ public class Controller {
     }
 
     @FXML
+    private void profilMegnyitasa(javafx.event.ActionEvent event) {
+        ProfilAblak.megnyitas((Button) event.getSource());
+    }
+
+    @FXML
     private void kijelentkezes(javafx.event.ActionEvent event) {
         Kijelentkezes.inditasa((Button) event.getSource());
     }

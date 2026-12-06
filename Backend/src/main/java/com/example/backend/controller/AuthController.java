@@ -67,6 +67,24 @@ public class AuthController {
         }
     }
 
+    public record ProfilRequest(String nev, String email, String aktualisJelszo,
+                                String ujJelszo) {}
+
+    @GetMapping("/profile")
+    public AuthService.ProfilAdatok profil(
+            @RequestHeader(value = "Authorization", required = false) String authorization)
+            throws SQLException {
+        return authService.profilLekerdezese(authorization);
+    }
+
+    @PutMapping("/profile")
+    public AuthService.ProfilAdatok profilMentese(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestBody ProfilRequest request) throws SQLException {
+        return authService.profilMentese(authorization, request.nev(), request.email(),
+                request.aktualisJelszo(), request.ujJelszo());
+    }
+
     // Kijelentkezés és a szerveroldali munkamenet lezárása
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)

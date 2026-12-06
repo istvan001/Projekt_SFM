@@ -65,6 +65,11 @@
                    -fx-font-weight: bold;
                    -fx-background-radius: 6;"/>
 
+                <Button text="Profilom" onAction="#profilMegnyitasa"
+                        prefWidth="110" prefHeight="35"
+                        style="-fx-background-color: #e2e8f0; -fx-text-fill: #334155;
+                               -fx-font-weight: bold; -fx-background-radius: 6;"/>
+
                 <Button text="Kijelentkezés"
                         onAction="#kijelentkezes"
                         prefWidth="135" prefHeight="35"
