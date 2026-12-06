@@ -159,6 +159,18 @@ public class AuthService {
         }
     }
 
+    // A kijelentkezés érvényteleníti az aktuális belépési tokent.
+    public void logout(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")
+                || authorization.substring(7).isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Bejelentkezés szükséges!");
+        }
+
+        // Ismételt kijelentkezés esetén sincs szükség újabb műveletre.
+        sessions.remove(authorization.substring(7));
+    }
+
     // Adminisztrátori jogosultság ellenőrzése
     public void adminEllenorzes(String authorization)
             throws SQLException {

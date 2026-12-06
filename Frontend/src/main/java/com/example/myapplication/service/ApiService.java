@@ -162,6 +162,16 @@ public class ApiService {
         return userId;
     }
 
+    // Sikeres kijelentkezés után töröljük a helyi munkamenet adatait.
+    public static void logout() throws IOException, InterruptedException {
+        if (token != null && !token.isBlank()) {
+            keres("POST", "/auth/logout", null);
+        }
+        token = null;
+        admin = false;
+        userId = -1;
+    }
+
     // Az összes járat lekérése a backendből
     // Az összes járat lekérése a backendből
     public static List<Jarat> osszesJarat()

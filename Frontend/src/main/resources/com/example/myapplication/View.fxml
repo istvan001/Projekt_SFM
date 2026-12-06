@@ -38,6 +38,14 @@
                    -fx-font-size: 14px;
                    -fx-background-radius: 8px;"/>
 
+    <Button text="Kijelentkezés"
+            onAction="#kijelentkezes"
+            prefWidth="200" prefHeight="35"
+            style="-fx-background-color: #e2e8f0;
+                   -fx-text-fill: #334155;
+                   -fx-font-size: 14px;
+                   -fx-background-radius: 8px;"/>
+
     <Label text="Járatok keresése"
            style="-fx-font-size: 20px;
                   -fx-font-weight: bold;

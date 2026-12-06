@@ -67,6 +67,14 @@ public class AuthController {
         }
     }
 
+    // Kijelentkezés és a szerveroldali munkamenet lezárása
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@RequestHeader(value = "Authorization", required = false)
+                       String authorization) {
+        authService.logout(authorization);
+    }
+
     // Bejelentkezés a POST /api/auth/login végponton
     @PostMapping("/login")
     public AuthService.LoginResult login(

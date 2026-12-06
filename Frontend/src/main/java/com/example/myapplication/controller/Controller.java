@@ -1458,6 +1458,11 @@ public class Controller {
         }
     }
 
+    @FXML
+    private void kijelentkezes(javafx.event.ActionEvent event) {
+        Kijelentkezes.inditasa((Button) event.getSource());
+    }
+
     // ==========================================
     // SAJÁT FOGLALÁSOK
     // ==========================================
