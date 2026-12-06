@@ -30,6 +30,16 @@ import java.io.IOException;
 
 public class AllomasController {
 
+    @FXML
+    private void profilMegnyitasa(ActionEvent event) {
+        ProfilAblak.megnyitas((Button) event.getSource());
+    }
+
+    @FXML
+    private void kijelentkezes(ActionEvent event) {
+        Kijelentkezes.inditasa((Button) event.getSource());
+    }
+
     // Beviteli mezők
     @FXML private TextField nevField;
     @FXML private TextField telepulesField;
